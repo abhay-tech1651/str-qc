@@ -1,5 +1,5 @@
 import "server-only";
-import { dataVersion, getModel, readTable } from "./store";
+import { config, dataVersion, getModel, readTable } from "./store";
 import { engineHelpers } from "./engine";
 import { fixList, getFollowup, getLedger, type FixItem } from "./ledger";
 import { bestGroups, scorecard, themeWords, type Followup, type Scorecard, type TabDay } from "./followup-core";
@@ -23,6 +23,8 @@ export interface Audit {
   byWeek: { from: string; to: string; card: Scorecard }[];
   asOf: string;
   lastChange: { ts: string; who: string } | null;
+  /** the last day the change history reaches (its export period, or its newest line): nothing after it is known */
+  changesThrough: string;
   /** the last day the change history shows keywords going in (ROI adds them in batches), and how many */
   lastKeyword: { day: string; n: number } | null;
   labels: Record<string, string>;
@@ -105,6 +107,7 @@ function buildAudit(led: Ledger): Audit {
     adGroups, themeKeywords,
     led, items: fu.items, agency, google, card: scorecard(agency), tabs: fu.tabs, fixes, byProject, byWeek, asOf: fu.as_of,
     lastChange: lastPerson ? { ts: lastPerson.last, who: lastPerson.who } : null,
+    changesThrough: [String(config().changes_through ?? ""), fu.change_days[0]?.day ?? ""].sort().pop() || fu.as_of,
     lastKeyword: (() => { const d = fu.change_days.find((x) => x.kw.added > 0); return d ? { day: d.day, n: d.kw.added } : null; })(),
     labels: Object.fromEntries(m.campaigns.map((c) => [c.id, c.label])),
     oneWord30,

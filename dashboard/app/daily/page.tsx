@@ -36,7 +36,8 @@ export default async function DailyPage({ searchParams }: { searchParams: Promis
   const cds = changeDays(one(sp.to));
   const byDay = new Map(cds.map((d) => [d.day, d]));
   const span: string[] = [];
-  for (let d = A.asOf; d >= addDay(A.asOf, -20); d = addDay(d, -1)) span.push(d);
+  // only the days the change history reaches: after its last day nothing is known, so nothing is called "No change"
+  for (let d = A.changesThrough; d >= addDay(A.changesThrough, -20); d = addDay(d, -1)) span.push(d);
   const last = A.lastChange;
 
   return (
@@ -82,7 +83,7 @@ export default async function DailyPage({ searchParams }: { searchParams: Promis
         </Card>
 
         <Card className="xl:col-span-2">
-          <div className="border-b px-4 py-3"><h2 className="text-base font-semibold">Google Ads, day by day</h2><p className="text-[12.5px] text-muted-foreground">From the change history: who changed what. The last three weeks, newest first.</p></div>
+          <div className="border-b px-4 py-3"><h2 className="text-base font-semibold">Google Ads, day by day</h2><p className="text-[12.5px] text-muted-foreground">From the change history: who changed what. Three weeks up to {dlong(A.changesThrough)}, the last day the change history reaches; newest first.</p></div>
           <ul className="divide-y">
             {span.map((d) => {
               const x = byDay.get(d);

@@ -54,7 +54,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const hurt = fx("neg_blocks_good").length + fx("keyword_blocked").length;
   const kwOff = fx("keyword_blocked").reduce((s, f) => s + (f.term.match(/,/g)?.length ?? 0) + 1, 0);
   const lastDay = A.lastChange?.ts.slice(0, 10) ?? "";
-  const idle = lastDay ? Math.round((Date.parse(`${A.asOf}T00:00:00Z`) - Date.parse(`${lastDay}T00:00:00Z`)) / 86400000) : 0;
+  const idle = lastDay ? Math.round((Date.parse(`${A.changesThrough}T00:00:00Z`) - Date.parse(`${lastDay}T00:00:00Z`)) / 86400000) : 0;
   const exTotal = C.ex.went_in_term + C.ex.went_in_part + C.ex.went_in_one_word;
   const written = { term: C.ex.written_term, one: C.ex.written_one_word, none: C.ex.written_none };
   const writtenPart = C.ex.n - written.term - written.one - written.none;
@@ -90,13 +90,14 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       {(() => {
         // Adds go in in batches: say how long it has been since the last keyword went in, when Adds are waiting
         const lk = A.lastKeyword;
-        const since = lk ? Math.round((Date.parse(`${A.asOf}T00:00:00Z`) - Date.parse(`${lk.day}T00:00:00Z`)) / 86400000) : 0;
+        // counted up to the last day the change history reaches, not the day of the newest report
+        const since = lk ? Math.round((Date.parse(`${A.changesThrough}T00:00:00Z`) - Date.parse(`${lk.day}T00:00:00Z`)) / 86400000) : 0;
         const late = C.add.open_overdue + C.add.elsewhere + C.add.blocked;
         const waiting = late + C.add.open_in_time;
         return lk && since >= 2 && waiting > 0 ? (
           <Card className="mb-4 flex items-start gap-3 border-warn/40 bg-warn-soft p-4 text-[14px]">
             <CircleAlert className="mt-0.5 size-5 shrink-0 text-warn" />
-            <div><b>No keyword has gone into Google Ads for {since} days.</b> The last ones went in on {dlong(lk.day)} ({n0(lk.n)}). {n0(waiting)} Adds from the sheet are not done yet ({n0(late)} past their deadline, the same {n0(late)} as below). <Link href={`/report${q({})}#adds`} className="text-primary hover:underline">See them</Link>.</div>
+            <div><b>No keyword has gone into Google Ads for {since} days.</b> The change history, which reaches {dlong(A.changesThrough)}, shows the last ones going in on {dlong(lk.day)} ({n0(lk.n)}). {n0(waiting)} Adds from the sheet are not done yet ({n0(late)} past their deadline, the same {n0(late)} as below). <Link href={`/report${q({})}#adds`} className="text-primary hover:underline">See them</Link>.</div>
           </Card>
         ) : null;
       })()}

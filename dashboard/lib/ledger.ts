@@ -226,7 +226,7 @@ function fixListNow(led: Ledger): FixItem[] {
     if (done.has(`${r.campaign}${r.text.toLowerCase()}`)) continue;
     out.push({ type: "keyword_blocked", id: `kw\u0001${r.campaign}\u0001${r.text}`, project: r.project, campaign: r.campaign, ad_group: "", term: r.keywords.slice(0, 6).join(", ") + (r.keywords.length > 6 ? ` and ${r.keywords.length - 6} more` : ""),
       todo: `Remove or narrow negative ${r.text} (blocks ${r.keywords.length} keyword${r.keywords.length === 1 ? "" : "s"})`, where: negPath(r.campaign, ""),
-      cost: 0, conv: r.conv, since: r.added_on, note: r.added_by ? `Added by ${whoOf(r.added_by).who} (${whoOf(r.added_by).org}).` : "",
+      cost: 0, conv: r.conv, since: r.added_on, note: r.added_by ? `Added by ${r.added_by}.` : "",
       neg: r.text, neg_how: `${r.match} match · campaign level`, instead: `Remove it, or negate only the junk searches by their full search, so the ${r.keywords.length} keyword${r.keywords.length === 1 ? "" : "s"} can show again` });
   }
   // deadlines: a sheet call is due grace days after its tab; problems already in the account have no sheet deadline

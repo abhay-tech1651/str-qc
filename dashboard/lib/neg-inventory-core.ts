@@ -85,6 +85,9 @@ export interface InvAddConflict {
 
 export function analyseInventory(H: Helpers, inp: {
   inv: Inventory; calls: Row[]; keywords: Row[]; searchTerms: Row[]; changes: Row[]; projectOf: (campaign: string) => string;
+  /** how to show who added a negative, from the change history's user (the dashboard passes "name (organisation)");
+   *  without it, the name before the @ */
+  who?: (user: string) => string;
 }) {
   const { inv, projectOf } = inp;
   const join = (w: string[]) => w.join(" ");
@@ -119,7 +122,7 @@ export function analyseInventory(H: Helpers, inp: {
     if (!(k.startsWith("negative") && k.includes("keyword added"))) continue;
     const [m, w] = H.parseNegative(str(x.item));
     const key = [str(x.campaign), str(x.ad_group), m, join(w)].join("\u0001");
-    if (!added.has(key)) added.set(key, { day: str(x.day), user: str(x.user).split("@")[0] });
+    if (!added.has(key)) added.set(key, { day: str(x.day), user: inp.who ? inp.who(str(x.user)) : str(x.user).split("@")[0] });
   }
   const nKey = (n: InvNeg) => [n.campaign, n.ad_group, n.match, join(n.words)].join("\u0001");
 

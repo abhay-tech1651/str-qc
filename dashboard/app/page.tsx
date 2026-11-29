@@ -87,6 +87,18 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         </>}
       />
 
+      {(() => {
+        // Adds go in in batches: say how long it has been since the last keyword went in, when Adds are waiting
+        const lk = A.lastKeyword;
+        const since = lk ? Math.round((Date.parse(`${A.asOf}T00:00:00Z`) - Date.parse(`${lk.day}T00:00:00Z`)) / 86400000) : 0;
+        const waiting = C.add.open_overdue + C.add.elsewhere + C.add.open_in_time;
+        return lk && since >= 2 && waiting > 0 ? (
+          <Card className="mb-4 flex items-start gap-3 border-warn/40 bg-warn-soft p-4 text-[14px]">
+            <CircleAlert className="mt-0.5 size-5 shrink-0 text-warn" />
+            <div><b>No keyword has gone into Google Ads for {since} days.</b> The last ones went in on {dlong(lk.day)} ({n0(lk.n)}). {n0(waiting)} Adds from the sheet are not keywords yet ({n0(C.add.open_overdue + C.add.elsewhere)} past their deadline). <Link href={`/report${q({})}#adds`} className="text-primary hover:underline">See them</Link>.</div>
+          </Card>
+        ) : null;
+      })()}
       {lastDay && idle >= 2 ? (
         <Card className="mb-4 flex items-start gap-3 border-bad/40 bg-bad-soft p-4 text-[14px]">
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-bad" />
@@ -148,7 +160,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           </ul>
           <div className="mt-4 rounded-lg bg-good-soft p-3 text-[13px] leading-relaxed">
             <div className="flex items-center gap-1.5 font-medium text-good"><CheckCircle2 className="size-4" /> Done well</div>
-            <p className="mt-1 text-foreground">{n0(C.ex.on_time)} Excludes went in on time, and {n0(C.ex.went_in_term)} are blocked by their own full search. {T.by.not_reviewed.n === 0 ? "The sheet reviewed every search that cost money." : `The sheet reviewed every search but ${n0(T.by.not_reviewed.n)}.`} {n0(addDone)} Adds became keywords.</p>
+            <p className="mt-1 text-foreground">{n0(C.ex.on_time)} Excludes went in on time, and {n0(C.ex.went_in_term)} are blocked by their own full search. {n0(addDone)} Adds became keywords. {T.by.not_reviewed.n === 0 ? "Every search that cost money is in the sheet." : `Every search that cost money is in the sheet except ${n0(T.by.not_reviewed.n)}.`}</p>
           </div>
         </Card>
       </div>

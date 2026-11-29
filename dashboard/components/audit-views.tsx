@@ -132,3 +132,32 @@ export function ThemeKeywordTable({ rows, labels }: { rows: ThemeKwRow[]; labels
   ];
   return <DataTable rows={rows as (ThemeKwRow & Record<string, unknown>)[]} columns={columns} csvName="keywords-wrong-theme" pageSize={25} empty="Every enabled keyword sits in an ad group of its theme." initialSort={{ key: "cost", dir: "desc" }} />;
 }
+
+/** Searches on the Search quality page: why each has its buying intent, what the sheet said, what it cost. Click for its story. */
+export interface QualityRow { id: string; term: string; project: string; campaign: string; ad_group: string; intent: string; why: string; verdict: string; call_day: string; cost: number; clicks: number; conv: number; days: number; last_day: string }
+const INTENT_TONE: Record<string, Tone> = { high: "good", medium: "info", competitor: "muted", low: "warn", none: "muted" };
+export function QualityTable({ rows, labels, csvName }: { rows: QualityRow[]; labels: Record<string, string>; csvName: string }) {
+  const [sel, setSel] = React.useState<string | null>(null);
+  const [proj, setProj] = React.useState("");
+  const lab = (c: string) => labels[c] ?? c;
+  const projects = [...new Set(rows.map((r) => r.project))].sort();
+  const cols: Column<QualityRow & Record<string, unknown>>[] = [
+    { key: "term", label: "Search", value: (r) => `${r.term} ${r.why}`, render: (r) => <span className="block min-w-0"><span className="font-medium">{r.term}</span><span className="block text-[12px] text-muted-foreground">{r.why}</span></span> },
+    { key: "campaign", label: "Campaign › ad group", value: (r) => `${lab(r.campaign)} ${r.ad_group}`, render: (r) => <span className="text-[12.5px]">{lab(r.campaign)}<span className="text-muted-foreground"> › {r.ad_group}</span></span> },
+    { key: "intent", label: "Intent", value: (r) => r.intent, render: (r) => <span className={cn("inline-flex rounded-md px-1.5 py-0.5 text-[12px] font-medium capitalize", TONE_BG[INTENT_TONE[r.intent] ?? "muted"])}>{r.intent}</span> },
+    { key: "verdict", label: "Sheet said", value: (r) => r.verdict, render: (r) => <span className="whitespace-nowrap text-[12.5px]">{r.verdict}{r.call_day ? <span className="block text-muted-foreground">{dshort(r.call_day)} tab</span> : null}</span> },
+    { key: "cost", label: "Spent", align: "right", value: (r) => Math.round(r.cost), render: (r) => <span className="tabular">{inr(r.cost)}</span>, sortable: true },
+    { key: "clicks", label: "Clicks", align: "right", value: (r) => r.clicks, render: (r) => <span className="tabular">{n0(r.clicks)}</span>, sortable: true },
+    { key: "conv", label: "Conv.", align: "right", value: (r) => r.conv, render: (r) => <span className={cn("tabular", r.conv > 0 && "font-medium text-good")}>{n0(r.conv)}</span>, sortable: true },
+    { key: "last_day", label: "Last seen", value: (r) => r.last_day, render: (r) => <span className="whitespace-nowrap">{dshort(r.last_day)}</span>, sortable: true },
+  ];
+  const shown = rows.filter((r) => !proj || r.project === proj);
+  return (
+    <>
+      <DataTable rows={shown as (QualityRow & Record<string, unknown>)[]} columns={cols} csvName={csvName} pageSize={10} onRowClick={(r) => setSel(r.id)}
+        empty="Nothing here." initialSort={{ key: "cost", dir: "desc" }}
+        toolbar={projects.length > 1 ? <Select value={proj} onChange={(e) => setProj(e.target.value)} aria-label="Project" className="w-36"><option value="">All projects</option>{projects.map((p) => <option key={p} value={p} className="capitalize">{p}</option>)}</Select> : null} />
+      <CaseFile id={sel} onClose={() => setSel(null)} label={lab} />
+    </>
+  );
+}

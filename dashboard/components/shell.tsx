@@ -8,7 +8,7 @@ import { Command } from "cmdk";
 import { PeriodPicker } from "./period-picker";
 import {
   BookOpen, Command as CommandIcon, Database, KeyRound, LayoutDashboard, Megaphone, Menu, Moon, Printer, Search, Sun, Swords, Upload,
-  Ban, CalendarDays, ListChecks, ListX, Presentation,
+  Ban, CalendarDays, ListChecks, ListX, Presentation, Target,
 } from "lucide-react";
 import { Button, Tip } from "./ui";
 import { cn } from "@/lib/format";
@@ -23,6 +23,7 @@ const NAV = [
   { href: "/daily", label: "Day by day", icon: CalendarDays, desc: "Each sheet tab, each change in Google Ads" },
   { href: "/fix", label: "Fix list", icon: ListChecks, desc: "What is still open, and where", badge: "issues" as const },
   { href: "/negatives", label: "Negatives", icon: Ban, desc: "Campaign or ad group, full search or one word" },
+  { href: "/quality", label: "Search quality", icon: Target, desc: "Are we paying for searches with buying signals" },
   { href: "/searches", label: "Every search", icon: Search, desc: "Each search, its cost and its story" },
   { href: "/campaigns", label: "Performance", icon: Megaphone, desc: "Campaigns, keywords, searches" },
   { href: "/data", label: "Data", icon: Database, desc: "Import and help" },
@@ -94,7 +95,7 @@ function SidebarBody({ info, onNavigate }: { info: ShellInfo; onNavigate?: () =>
           <div className="text-[11.5px] text-muted-foreground">Google Ads quality check</div>
         </div>
       </Link>
-      {NAV.slice(0, 6).map((it) => (
+      {NAV.slice(0, 7).map((it) => (
         <NavLink key={it.href} href={it.href} active={isActive(it.href)} onClick={onNavigate}>
           <it.icon /> {it.label}
           {"badge" in it && it.badge === "issues" && info.issues ? <span className="ml-auto rounded-full bg-bad-soft px-1.5 text-[11px] font-semibold text-bad tabular">{info.issues}</span> : null}
@@ -109,7 +110,7 @@ function SidebarBody({ info, onNavigate }: { info: ShellInfo; onNavigate?: () =>
         </NavLink>
       ))}
       <div className="pt-4" />
-      {NAV.slice(6).map((it) => (
+      {NAV.slice(7).map((it) => (
         <NavLink key={it.href} href={it.href} active={isActive(it.href)} onClick={onNavigate}><it.icon /> {it.label}</NavLink>
       ))}
       <div className="mt-auto rounded-lg border bg-card px-3 py-2.5 text-[11.5px] leading-relaxed text-muted-foreground">
@@ -180,7 +181,7 @@ function CommandMenu({ info }: { info: ShellInfo }) {
 }
 
 // pages that use "Checked up to" (the sheet day) instead of the old period filter
-const LEDGER_PAGES = new Set(["/", "/fix", "/searches", "/report", "/daily", "/negatives", "/account-negatives"]);
+const LEDGER_PAGES = new Set(["/", "/fix", "/searches", "/report", "/daily", "/negatives", "/account-negatives", "/quality"]);
 
 export function Shell({ info, children }: { info: ShellInfo; children: React.ReactNode }) {
   const [mobile, setMobile] = React.useState(false);

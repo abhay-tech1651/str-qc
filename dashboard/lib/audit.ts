@@ -23,6 +23,8 @@ export interface Audit {
   byWeek: { from: string; to: string; card: Scorecard }[];
   asOf: string;
   lastChange: { ts: string; who: string } | null;
+  /** the last day the change history shows keywords going in (ROI adds them in batches), and how many */
+  lastKeyword: { day: string; n: number } | null;
   labels: Record<string, string>;
   /** single-word broad or phrase negatives that went in over the last 30 days (change history) */
   oneWord30: { n: number; since: string };
@@ -103,6 +105,7 @@ function buildAudit(led: Ledger): Audit {
     adGroups, themeKeywords,
     led, items: fu.items, agency, google, card: scorecard(agency), tabs: fu.tabs, fixes, byProject, byWeek, asOf: fu.as_of,
     lastChange: lastPerson ? { ts: lastPerson.last, who: lastPerson.who } : null,
+    lastKeyword: (() => { const d = fu.change_days.find((x) => x.kw.added > 0); return d ? { day: d.day, n: d.kw.added } : null; })(),
     labels: Object.fromEntries(m.campaigns.map((c) => [c.id, c.label])),
     oneWord30,
   };

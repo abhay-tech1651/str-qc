@@ -164,7 +164,7 @@ export function buildLedger(H: Helpers, inp: {
   const isSopBrand = (n: InvNeg) => outsideBrand(n.campaign) && brandW.includes(join(n.words));
   /** County's other projects for a campaign of this project (its own name is not "other") */
   const othersFor = (project: string) => (IR ? IR.other.filter((p) => !(IR.brand[project] ?? []).includes(p)) : []);
-  const intentOf = (q: string[], project: string): { intent: Intent | ""; why: string } => {
+  const intentOf = (q: string[], project: string, campaign = ""): { intent: Intent | ""; why: string } => {
     if (!IR) return { intent: "", why: "" };
     const other = has(q, othersFor(project));
     if (other) return { intent: "low", why: `names another County project (${other})` };
@@ -177,6 +177,9 @@ export function buildLedger(H: Helpers, inp: {
     const place = has(q, IR.place[project] ?? []), buy = has(q, IR.buy), city = has(q, IR.city);
     if (place && buy) return { intent: "high", why: `our location (${place}) and "${buy}"` };
     if (place) return { intent: "medium", why: `our location (${place})` };
+    // in a brand campaign, a search with our brand word is a brand search (SOP rule 1), even without the project's name
+    const bw = campaignKind(campaign) === "Brand" ? has(q, brandW) : "";
+    if (bw) return { intent: "medium", why: `a brand word (${bw}) in a brand campaign` };
     const name = q.find((w) => !/^\d+[a-z]?$/.test(w) && !IR.known.has(w));
     if (name) return { intent: "low", why: `names another project or builder (${name})` };
     if (city && buy) return { intent: "medium", why: `${city} and "${buy}", not our location` };
@@ -291,7 +294,7 @@ export function buildLedger(H: Helpers, inp: {
       .sort((x, y) => RANK[kindOf(x.words, a.q, x.match)] - RANK[kindOf(y.words, a.q, y.match)]);
     const blockers: Blocker[] = relevant.slice(0, 4).map((n) => ({ text: n.text, level: n.ad_group ? "ad group" : "campaign", ad_group: n.ad_group, kind: kindOf(n.words, a.q, n.match), ...(isCountyRule(n) ? { county_rule: true } : {}), ...(isSopBrand(n) ? { sop_brand: true } : {}), ...(n.list ? { list: n.list } : {}) }));
     const project = projectOf(a.campaign);
-    const it = intentOf(a.q, project);
+    const it = intentOf(a.q, project, a.campaign);
     const block_kind: Search["block_kind"] = blocked === "yes" && blockers.length ? blockers[0].kind : "";
     const written = withNeg ? H.tok(str(withNeg.neg_term)) : [];
     const neg_written_kind: WrittenKind = !written.length ? "none" : !written.every((x) => a.q.includes(x)) ? "different" : kindOf(written, a.q, str(withNeg?.neg_term).trim().startsWith("[") ? "exact" : "broad");

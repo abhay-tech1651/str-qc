@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle, ArrowUpRight, Ban, BookOpen, CalendarDays, ClipboardCheck, Database, FolderKanban, KeyRound, LayoutDashboard, Megaphone, Search, Swords,
+  AlertTriangle, ArrowUpRight, Ban, BookOpen, CalendarDays, Target, ClipboardCheck, Database, FolderKanban, KeyRound, LayoutDashboard, Megaphone, Search, Swords,
 } from "lucide-react";
 import { getModel, hasData } from "@/lib/store";
 import { n0, pcolor } from "@/lib/format";
@@ -20,6 +20,7 @@ const PAGES: { href: string; name: string; icon: typeof LayoutDashboard; q: stri
   { href: "/daily", name: "Day by day", icon: CalendarDays, q: "For each sheet tab, what happened to its calls; for each day, who changed what in Google Ads, and which weekdays had no change." },
   { href: "/fix", name: "Fix list", icon: AlertTriangle, q: "What is still open, with the exact place in Google Ads to fix it, as a CSV to send to the agency." },
   { href: "/negatives", name: "Negatives", icon: Ban, q: "Campaign level or ad group, full search or one word: what the sheet wrote, how it went in, and the negatives that block searches we want." },
+  { href: "/quality", name: "Search quality", icon: Target, q: "Are we paying for searches with buying signals? Spend by intent, week by week and per project; the sheet's calls against the signals; searches to exclude or add, for County to decide." },
   { href: "/searches", name: "Every search", icon: Search, q: "Every search that cost money, and its full story: first seen, the sheet's call, the deadline, when it went in, and the money." },
   { href: "/campaigns", name: "Campaigns", icon: Megaphone, q: "Is each campaign spending its budget, and on how many of the possible searches can it show?" },
   { href: "/keywords", name: "Keywords", icon: KeyRound, q: "Which keywords spend without conversions, sit on weak landing pages or have a low Quality Score?" },

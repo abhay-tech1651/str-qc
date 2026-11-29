@@ -65,7 +65,7 @@ export default async function QualityPage({ searchParams }: { searchParams: Prom
         description={<>
           From {dlong(Q.from)} to {dlong(Q.to)}, <b className="text-foreground">{inr(T.high.cost)}</b> ({pct(T.high.cost, all)}%) went to high-intent searches, {inr(T.medium.cost)} ({pct(T.medium.cost, all)}%) to medium, {inr(T.competitor.cost)} ({pct(T.competitor.cost, all)}%) to competitor searches in the competitor campaigns, and <b className="text-foreground">{inr(T.low.cost)}</b> ({pct(T.low.cost, all)}%) to low.{" "}
           High-intent searches brought {n0(T.high.conv)} of the {n0(allConv)} conversions.
-          {first && last && first !== last ? <> The high-intent share went from {share(first.by, "high")}% in the week of {dshort(first.from)} to {share(last.by, "high")}% in the week of {dshort(last.from)}.</> : null}{" "}
+          {first && last && first !== last ? <> From the week of {dshort(first.from)} to the week of {dshort(last.from)}, the low-intent share went from {share(first.by, "low")}% to {share(last.by, "low")}% and the high-intent share from {share(first.by, "high")}% to {share(last.by, "high")}%.</> : null}{" "}
           Intent comes from County&apos;s words in config/intent.json; every row below says which words gave it.
         </>}
         actions={<UpToPicker days={ledgerDays().days} value={Q.to} />}

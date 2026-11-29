@@ -63,12 +63,14 @@
     "ivory": [
       "sector 115",
       "sec 115",
-      "115 noida"
+      "115 noida",
+      "noida 115"
     ],
     "clove": [
       "sector 151",
       "sec 151",
-      "151 noida"
+      "151 noida",
+      "noida 151"
     ],
     "cocoa": [
       "sector 88a",
@@ -150,7 +152,9 @@
     "developer",
     "developers",
     "flat for sale",
-    "for sale"
+    "for sale",
+    "pre launch",
+    "prelaunch"
   ],
   "city_words": [
     "noida",
@@ -163,7 +167,8 @@
     "new gurgaon",
     "ghaziabad",
     "delhi ncr",
-    "ncr"
+    "ncr",
+    "yamuna expressway"
   ],
   "generic_words": [
     "in",
@@ -279,7 +284,8 @@
     "builder floor",
     "sqyd",
     "yard",
-    "housing"
+    "housing",
+    "me"
   ],
   "low_words": [
     "rent",
@@ -350,6 +356,7 @@
     "under 2 cr",
     "under 50 lakh",
     "1 crore",
-    "plot for sale"
+    "plot for sale",
+    "near me"
   ]
 }

@@ -91,11 +91,12 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         // Adds go in in batches: say how long it has been since the last keyword went in, when Adds are waiting
         const lk = A.lastKeyword;
         const since = lk ? Math.round((Date.parse(`${A.asOf}T00:00:00Z`) - Date.parse(`${lk.day}T00:00:00Z`)) / 86400000) : 0;
-        const waiting = C.add.open_overdue + C.add.elsewhere + C.add.open_in_time;
+        const late = C.add.open_overdue + C.add.elsewhere + C.add.blocked;
+        const waiting = late + C.add.open_in_time;
         return lk && since >= 2 && waiting > 0 ? (
           <Card className="mb-4 flex items-start gap-3 border-warn/40 bg-warn-soft p-4 text-[14px]">
             <CircleAlert className="mt-0.5 size-5 shrink-0 text-warn" />
-            <div><b>No keyword has gone into Google Ads for {since} days.</b> The last ones went in on {dlong(lk.day)} ({n0(lk.n)}). {n0(waiting)} Adds from the sheet are not keywords yet ({n0(C.add.open_overdue + C.add.elsewhere)} past their deadline). <Link href={`/report${q({})}#adds`} className="text-primary hover:underline">See them</Link>.</div>
+            <div><b>No keyword has gone into Google Ads for {since} days.</b> The last ones went in on {dlong(lk.day)} ({n0(lk.n)}). {n0(waiting)} Adds from the sheet are not done yet ({n0(late)} past their deadline, the same {n0(late)} as below). <Link href={`/report${q({})}#adds`} className="text-primary hover:underline">See them</Link>.</div>
           </Card>
         ) : null;
       })()}

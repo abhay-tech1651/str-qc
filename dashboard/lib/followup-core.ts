@@ -22,6 +22,10 @@ import type { Ledger, NegKind, Search } from "./ledger-core";
 type Row = Record<string, unknown>;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+/** A keyword that can show: enabled, and not in a paused ad group or campaign (Google: "Not eligible: ad group paused").
+ *  "Rarely served" keywords still count: they can show. (The same rule is written in ledger-core, followup-core and
+ *  neg-inventory-core, which the tests load as separate files.) */
+const liveKw = (k: Record<string, unknown>): boolean => str(k.keyword_status) === "Enabled" && !/(ad group|campaign) paused|removed/i.test(str(k.status_reasons));
 const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 
@@ -220,7 +224,7 @@ export function buildFollowup(H: Helpers, led: Ledger, inp: {
   // keywords enabled today, by words: which campaigns have it
   const kwCamps = new Map<string, Set<string>>();
   for (const k of inp.keywords) {
-    if (str(k.keyword_status) !== "Enabled" || !str(k.campaign) || str(k.campaign) === "(all)") continue;
+    if (!liveKw(k) || !str(k.campaign) || str(k.campaign) === "(all)") continue;
     const kk = join(H.tok(str(k.keyword)));
     if (!kk) continue;
     if (!kwCamps.has(kk)) kwCamps.set(kk, new Set());
@@ -230,7 +234,7 @@ export function buildFollowup(H: Helpers, led: Ledger, inp: {
   // the ad groups each keyword is enabled in today, per campaign
   const kwGroups = new Map<string, Set<string>>();
   for (const k of inp.keywords) {
-    if (str(k.keyword_status) !== "Enabled" || !str(k.ad_group)) continue;
+    if (!liveKw(k) || !str(k.ad_group)) continue;
     const key = keyOf(str(k.campaign), H.tok(str(k.keyword)));
     if (!kwGroups.has(key)) kwGroups.set(key, new Set());
     kwGroups.get(key)!.add(str(k.ad_group));

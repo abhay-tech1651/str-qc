@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { CalendarClock, ShieldCheck } from "lucide-react";
-import { agencySheetId, getModel, hasData, loadedFiles, readInventory } from "@/lib/store";
+import { agencySheetId, getModel, hasData, liveInventory, loadedFiles, readInventory } from "@/lib/store";
 import { drange, dshort, n0, plural } from "@/lib/format";
 import type { Model } from "@/lib/types";
 import { Badge, Card, CardBody, CardHeader, Explain, PageHeader, Section } from "@/components/ui";
@@ -46,8 +46,9 @@ function sources(m: Model | null): Source[] {
     { name: "Auction insights", from: d?.auction?.from ?? null, to: d?.auction?.to ?? null, how: "Export from Google Ads", cadence: "Once a month", state: any(d?.auction?.to) },
     (() => {
       const inv = readInventory();
+      const live = liveInventory();
       return { name: "All negatives (negative keyword report)", from: inv?.as_of ?? null, to: inv?.as_of ?? null,
-        extra: inv ? `${n0(inv.negatives.length)} negatives, ${n0(inv.lists.length)} shared-list links` : undefined,
+        extra: inv ? `${n0(inv.negatives.length)} negatives, ${n0(inv.lists.length)} shared-list links${live?.paused_left_out ? ` (${n0(live.paused_left_out)} of them in paused ad groups, left out of every check)` : ""}` : undefined,
         how: "Export from Google Ads", cadence: "Once a week", state: any(inv?.as_of) } as Source;
     })(),
   ];

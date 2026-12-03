@@ -28,6 +28,10 @@ export interface Inventory { as_of: string; name: string; exported_ms?: number; 
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+/** A keyword that can show: enabled, and not in a paused ad group or campaign (Google: "Not eligible: ad group paused").
+ *  "Rarely served" keywords still count: they can show. (The same rule is written in ledger-core, followup-core and
+ *  neg-inventory-core, which the tests load as separate files.) */
+export const liveKw = (k: Record<string, unknown>) => str(k.keyword_status) === "Enabled" && !/(ad group|campaign) paused|removed/i.test(str(k.status_reasons));
 const blank = (s: string) => (s.trim() === "--" ? "" : s.trim());
 
 /** Is this text a Google Ads negative keyword report? */
@@ -150,7 +154,7 @@ export function analyseInventory(H: Helpers, inp: {
     return r;
   };
   for (const k of inp.keywords) {
-    if (str(k.keyword_status) !== "Enabled" || !str(k.campaign) || str(k.campaign) === "(all)") continue;
+    if (!liveKw(k) || !str(k.campaign) || str(k.campaign) === "(all)") continue;
     const q = H.tok(str(k.keyword));
     if (!q.length) continue;
     for (const n of scoped(blockersOf(str(k.campaign), q), str(k.ad_group))) {

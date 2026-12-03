@@ -2,7 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { engineHelpers } from "./engine";
-import { config, dataVersion, getModel, memo, readInventory, readTable, todayIST } from "./store";
+import { config, dataVersion, getModel, liveInventory, memo, readInventory, readTable, todayIST } from "./store";
 import { buildLedger, dueDay, type IntentRules, type Ledger, type Outcome, type Search } from "./ledger-core";
 import { getInventory } from "./neg-inventory";
 import { bestGroups, buildFollowup, COUNTY_KEEP, whoOf, withListNegatives, type FollowupResult } from "./followup-core";
@@ -47,7 +47,7 @@ export function projectOfFn() {
 /** The negative keyword report plus the shared-list words seen going in through the change history (they count as
  *  campaign-level negatives of every campaign using the list). Built once per data change. */
 function invWithLists() {
-  return memo("invWithLists", dataVersion(), () => withListNegatives(engineHelpers(), readInventory(), readTable("changes")));
+  return memo("invWithLists", dataVersion(), () => withListNegatives(engineHelpers(), liveInventory(), readTable("changes")));
 }
 
 /** Ledgers kept per "checked up to" day until the data changes (the Day by day page moves between a few days). */

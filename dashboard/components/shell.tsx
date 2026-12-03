@@ -8,8 +8,7 @@ import { Command } from "cmdk";
 import { PeriodPicker } from "./period-picker";
 import {
   BookOpen, Command as CommandIcon, Database, KeyRound, LayoutDashboard, Megaphone, Menu, Moon, Printer, Search, Sun, Swords, Upload,
-  Ban, CalendarDays, ListChecks, ListX, Presentation, Target,
-} from "lucide-react";
+  Ban, CalendarDays, ListChecks, ListX, Presentation, Target, ClipboardCheck } from "lucide-react";
 import { Button, Tip } from "./ui";
 import { cn } from "@/lib/format";
 
@@ -19,6 +18,7 @@ export interface ShellInfo { projects: ShellProject[]; fresh: string; issues: nu
 /** Where to go: the first three answer "where did the money go and what is open"; the rest is detail. Sections have tabs (SectionTabs). */
 const NAV = [
   { href: "/", label: "Overview", icon: LayoutDashboard, desc: "Did the agency do what the sheet said" },
+  { href: "/meeting", label: "Meeting brief", icon: ClipboardCheck, desc: "What to raise, what is done, month by month" },
   { href: "/report", label: "Agency report", icon: Presentation, desc: "Every mistake, with proof" },
   { href: "/daily", label: "Day by day", icon: CalendarDays, desc: "Each sheet tab, each change in Google Ads" },
   { href: "/fix", label: "Fix list", icon: ListChecks, desc: "What is still open, and where", badge: "issues" as const },
@@ -181,7 +181,7 @@ function CommandMenu({ info }: { info: ShellInfo }) {
 }
 
 // pages that use "Checked up to" (the sheet day) instead of the old period filter
-const LEDGER_PAGES = new Set(["/", "/fix", "/searches", "/report", "/daily", "/negatives", "/account-negatives", "/quality"]);
+const LEDGER_PAGES = new Set(["/", "/meeting", "/fix", "/searches", "/report", "/daily", "/negatives", "/account-negatives", "/quality"]);
 
 export function Shell({ info, children }: { info: ShellInfo; children: React.ReactNode }) {
   const [mobile, setMobile] = React.useState(false);

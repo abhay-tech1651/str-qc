@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Database } from "lucide-react";
-import { hasData, readInventory } from "@/lib/store";
+import { hasData, liveInventory, readInventory } from "@/lib/store";
 import { ledgerDays } from "@/lib/ledger";
 import { getAudit, changeDays } from "@/lib/audit";
 import { getInventory } from "@/lib/neg-inventory";
@@ -49,7 +49,7 @@ export default async function NegativesPage({ searchParams }: { searchParams: Pr
   const owHurt = ow.filter((o) => hurtKey.has(`${o.campaign}\u0001${o.text.toLowerCase()}`)).length;
   const byWho = [...ow.reduce((m, o) => m.set(o.who, (m.get(o.who) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const inv = readInventory() ? getInventory() : null;
-  const invRaw = readInventory();
+  const invRaw = liveInventory();
   const oneWordCamp = inv?.campaigns.reduce((s, c) => s + c.one_word_campaign, 0) ?? 0;
   // a one-word negative in an ROI campaign whose search the sheet had called junk: the sheet's own one-word answers
   const oneWordFromSheet = ex.filter((f) => f.done?.kind === "one_word");
@@ -60,7 +60,7 @@ export default async function NegativesPage({ searchParams }: { searchParams: Pr
         eyebrow={`Negatives · account as of ${dshort(invRaw?.as_of ?? A.asOf)} · sheet tabs to ${dshort(led.to)}`}
         title="Where the negatives went, and what they block"
         description={<>
-          The account holds <b className="text-foreground">{n0(invRaw?.negatives.length ?? 0)} negatives</b>{inv ? <> ({n0(inv.campaigns.reduce((s, c) => s + c.campaign_level, 0))} at campaign level, {n0(inv.campaigns.reduce((s, c) => s + c.ad_group_level, 0))} in ad groups)</> : null}, plus {n0((invRaw?.lists ?? []).length)} links to shared lists.{" "}
+          The account holds <b className="text-foreground">{n0(invRaw?.negatives.length ?? 0)} negatives</b>{inv ? <> ({n0(inv.campaigns.reduce((s, c) => s + c.campaign_level, 0))} at campaign level, {n0(inv.campaigns.reduce((s, c) => s + c.ad_group_level, 0))} in ad groups)</> : null}, plus {n0((invRaw?.lists ?? []).length)} links to shared lists.{invRaw?.paused_left_out ? <> Left out: {n0(invRaw.paused_left_out)} negatives in {n0(invRaw.paused_groups)} paused ad groups (they stop nothing).</> : null}{" "}
           <b className="text-foreground">{n0(oneWordCamp)}</b> are a single word in broad or phrase match at campaign level: each one blocks every search in that campaign with the word.
           County&apos;s rule is to negate the full search. This page shows what the sheet wrote, how it went in, and the negatives that stop searches we want.
         </>}

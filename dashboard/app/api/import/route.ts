@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_FILES = 20;
-const MAX_BYTES = 15 * 1024 * 1024;
+const MAX_BYTES = 40 * 1024 * 1024;
 
 /**
  * POST multipart "files" (+ "lastModified" per file)  -> import dropped files
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       const name = String(f.name || "file").slice(0, 200);
-      if (f.size > MAX_BYTES) { results.push({ name, kind: "unknown", rows: 0, first_day: null, last_day: null, note: "larger than 15 MB" }); continue; }
+      if (f.size > MAX_BYTES) { results.push({ name, kind: "unknown", rows: 0, first_day: null, last_day: null, note: "larger than 40 MB" }); continue; }
       if (!/\.(csv|tsv|xlsx)$/i.test(name)) { results.push({ name, kind: "unknown", rows: 0, first_day: null, last_day: null, note: "only .csv and .xlsx files" }); continue; }
       const buf = Buffer.from(await f.arrayBuffer());
       const exportedOn = todayIST(Number.isFinite(stamps[i]) && stamps[i] > 0 ? new Date(stamps[i]) : new Date());

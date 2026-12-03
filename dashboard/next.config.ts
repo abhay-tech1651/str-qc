@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["exceljs"],
   turbopack: { root: path.resolve(__dirname) },
+  // Google Ads exports grow: the negative keyword report passed 11 MB on 3 Dec 2026 and the proxy's default cap is
+  // 10 MB, which refused the upload ("Failed to parse body as FormData"). Each file is still capped at 40 MB.
+  experimental: { proxyClientMaxBodySize: "200mb" },
   async headers() {
     return [
       {

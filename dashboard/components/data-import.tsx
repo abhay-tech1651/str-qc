@@ -140,7 +140,7 @@ export function DataImport({ agencyLinkSet }: { agencyLinkSet: boolean }) {
           className={cn("flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-8 text-center transition-colors", over ? "border-primary bg-primary/5" : "bg-muted/30")}>
           <Upload className="mb-2 size-6 text-muted-foreground" />
           <div className="text-sm font-medium">Drop Google Ads exports here</div>
-          <p className="mt-1 max-w-md text-[13px] text-muted-foreground">CSV reports from Google Ads, or the agency sheet saved as .xlsx. The type is read from inside each file. Up to 20 files, each under 15 MB.</p>
+          <p className="mt-1 max-w-md text-[13px] text-muted-foreground">CSV reports from Google Ads, or the agency sheet saved as .xlsx. The type is read from inside each file. Up to 20 files, each under 40 MB.</p>
           <Button variant="outline" size="sm" className="mt-3" disabled={!!busy} onClick={() => input.current?.click()}><FileSpreadsheet /> Choose files</Button>
           <input ref={input} type="file" multiple hidden accept=".csv,.tsv,.xlsx,text/csv"
             onChange={(e) => { sendFiles(e.target.files); e.target.value = ""; }} />

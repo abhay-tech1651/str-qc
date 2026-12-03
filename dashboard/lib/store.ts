@@ -16,7 +16,7 @@ const ROOT = repoRoot();
 const DATA = path.join(ROOT, "data", "app");
 const TABLES = ["search_terms", "changes", "campaign_days", "keywords", "auction", "agency_calls"] as const;
 type Table = (typeof TABLES)[number];
-const MAX_BYTES = 15 * 1024 * 1024;
+const MAX_BYTES = 40 * 1024 * 1024;
 
 const tablePath = (t: Table) => path.join(DATA, `${t}.json`);
 const filesPath = path.join(DATA, "files.json");
@@ -204,8 +204,24 @@ export function periodEnd(text: string, exportedOn: string): string | null {
   return end < dayBefore ? end : dayBefore;
 }
 
+/**
+ * The newest "Date & time" in a change history ("2 Dec 2026, 17:30:06" -> "2026-12-02T17:30:06"). Its rows keep keyword
+ * changes with the keyword under them; a change such as "Negative keyword list 'X' applied" has nothing under it and is
+ * not kept, so the rows alone can end earlier than the file.
+ */
+export function lastChangeTs(text: string): string | null {
+  let best: string | null = null;
+  for (const m of text.matchAll(/^"?(d{1,2}) ([A-Za-z]{3}) (d{4}), (d{1,2}):(d{2}):(d{2})"?	/gm)) {
+    const mi = MONTHS.findIndex((x) => x.startsWith(m[2].toLowerCase()));
+    if (mi < 0) continue;
+    const ts = `${m[3]}-${String(mi + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}T${m[4].padStart(2, "0")}:${m[5]}:${m[6]}`;
+    if (!best || ts > best) best = ts;
+  }
+  return best;
+}
+
 export function importCsv(name: string, buf: Buffer, exportedOn: string, exportedMs = Date.now()): ImportResult {
-  if (buf.length > MAX_BYTES) return { name, kind: "unknown", rows: 0, first_day: null, last_day: null, note: "larger than 15 MB" };
+  if (buf.length > MAX_BYTES) return { name, kind: "unknown", rows: 0, first_day: null, last_day: null, note: "larger than 40 MB" };
   const sha = crypto.createHash("sha256").update(buf).digest("hex");
   if (loadedFiles().some((f) => f.sha === sha)) return { name, kind: "already loaded", rows: 0, first_day: null, last_day: null, skipped: true, note: "this exact file is already loaded" };
   const text = decodeText(buf);
@@ -280,7 +296,8 @@ export function importCsv(name: string, buf: Buffer, exportedOn: string, exporte
   rememberSnapshot(kind, keep, exportedMs, name);
   const s = span(keep);
   const covers_to = kind === "changes" ? periodEnd(text, exportedOn) : null;
-  recordFile({ name, kind, rows: keep.length, ...s, sha, note, ...(covers_to ? { covers_to } : {}) });
+  const last_change = kind === "changes" ? lastChangeTs(text) : null;
+  recordFile({ name, kind, rows: keep.length, ...s, sha, note, ...(covers_to ? { covers_to } : {}), ...(last_change ? { last_change } : {}) });
   return { name, kind, rows: keep.length, ...s, note };
 }
 
@@ -290,6 +307,23 @@ const inventoryPath = path.join(DATA, "negative_inventory.json");
 /** The last "Negative keyword report" loaded: every negative in the account when it was downloaded. */
 export function readInventory(): Inventory | null {
   return readShared<Inventory | null>(inventoryPath, null);
+}
+
+/**
+ * The negatives that can stop a search: the report without the ad-group negatives of paused ad groups (the keyword
+ * report marks their keywords "ad group paused"). A paused ad group shows no ad, so its negatives stop nothing. The
+ * 3 Dec 2026 export brought 24,823 such negatives from 2025 and early 2026 (e.g. Jade Brand > Brand Terms Broad),
+ * which the 30 Nov export did not have; counting them made the account look as if 25,000 negatives had gone in.
+ */
+export function liveInventory(): (Inventory & { paused_left_out: number; paused_groups: number }) | null {
+  return memo("liveInventory", dataVersion(), () => {
+    const inv = readInventory();
+    if (!inv) return null;
+    const paused = new Set(readTable("keywords").filter((k) => /ad group paused/i.test(String(k.status_reasons ?? ""))).map((k) => `${k.campaign}\u0001${k.ad_group}`));
+    const negatives = inv.negatives.filter((n) => !n.ad_group || !paused.has(`${n.campaign}\u0001${n.ad_group}`));
+    const groups = new Set(inv.negatives.filter((n) => n.ad_group && paused.has(`${n.campaign}\u0001${n.ad_group}`)).map((n) => `${n.campaign}\u0001${n.ad_group}`));
+    return { ...inv, negatives, paused_left_out: inv.negatives.length - negatives.length, paused_groups: groups.size };
+  });
 }
 
 /** The negative keyword report is a snapshot of the whole account: the newest download replaces the one before. */

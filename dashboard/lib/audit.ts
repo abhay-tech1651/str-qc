@@ -4,6 +4,7 @@ import { engineHelpers } from "./engine";
 import { fixList, getFollowup, getLedger, type FixItem } from "./ledger";
 import { bestGroups, scorecard, themeWords, type Followup, type Scorecard, type TabDay } from "./followup-core";
 import type { Ledger } from "./ledger-core";
+import { liveKw } from "./neg-inventory-core";
 
 /**
  * Everything the agency pages show, from one place: the ledger (where the money went), the follow-through of every
@@ -85,7 +86,7 @@ function buildAudit(led: Ledger): Audit {
     const c = String(k.campaign), g = String(k.ad_group);
     if (!byCamp.has(c)) byCamp.set(c, new Map());
     const e = byCamp.get(c)!.get(g) ?? { enabled: 0, cost: 0, conv: 0 };
-    if (String(k.keyword_status) === "Enabled") e.enabled++;
+    if (liveKw(k)) e.enabled++;
     e.cost += Number(k.cost) || 0; e.conv += Number(k.conv) || 0;
     byCamp.get(c)!.set(g, e);
   }
@@ -95,7 +96,7 @@ function buildAudit(led: Ledger): Audit {
   for (const { campaign, groups } of adGroups) {
     const live = groups.filter((g) => g.enabled > 0).map((g) => g.name);
     for (const k of kws) {
-      if (String(k.campaign) !== campaign || String(k.keyword_status) !== "Enabled") continue;
+      if (String(k.campaign) !== campaign || !liveKw(k)) continue;
       const fit = bestGroups(H, live, String(k.keyword));
       if (fit.best.length && !fit.best.includes(String(k.ad_group)) && fit.score(String(k.ad_group)) < fit.score(fit.best[0])) {
         themeKeywords.push({ campaign, ad_group: String(k.ad_group), keyword: String(k.keyword), fits: fit.best, cost: Number(k.cost) || 0, conv: Number(k.conv) || 0 });

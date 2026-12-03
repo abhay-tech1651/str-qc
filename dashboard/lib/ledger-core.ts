@@ -22,6 +22,10 @@ import type { Helpers, Inventory, InvNeg } from "./neg-inventory-core";
 type Row = Record<string, unknown>;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v) || 0);
 const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+/** A keyword that can show: enabled, and not in a paused ad group or campaign (Google: "Not eligible: ad group paused").
+ *  "Rarely served" keywords still count: they can show. (The same rule is written in ledger-core, followup-core and
+ *  neg-inventory-core, which the tests load as separate files.) */
+const liveKw = (k: Record<string, unknown>): boolean => str(k.keyword_status) === "Enabled" && !/(ad group|campaign) paused|removed/i.test(str(k.status_reasons));
 /** A County comment that says there is no comment: "None", "na", "n/a", "nil", "-". */
 export const NO_COMMENT = /^(none|na|n\/a|nil|-+)\.?$/i;
 const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -220,12 +224,12 @@ export function buildLedger(H: Helpers, inp: {
   const groupsOf = new Map<string, Set<string>>();
   const addGroup = (c: string, g: string) => { if (!c || !g || c === "(all)") return; if (!groupsOf.has(c)) groupsOf.set(c, new Set()); groupsOf.get(c)!.add(g); };
   for (const r of inp.searchTerms) if (str(r.day) >= from && str(r.day) <= to) addGroup(str(r.campaign), str(r.ad_group));
-  for (const k of inp.keywords) if (str(k.keyword_status) === "Enabled") addGroup(str(k.campaign), str(k.ad_group));
+  for (const k of inp.keywords) if (liveKw(k)) addGroup(str(k.campaign), str(k.ad_group));
 
   // enabled keywords per campaign, by their words
   const kw = new Set<string>();
   for (const k of inp.keywords) {
-    if (str(k.keyword_status) !== "Enabled" || !str(k.campaign) || str(k.campaign) === "(all)") continue;
+    if (!liveKw(k) || !str(k.campaign) || str(k.campaign) === "(all)") continue;
     const q = H.tok(str(k.keyword));
     if (q.length) kw.add(keyOf(str(k.campaign), q));
   }

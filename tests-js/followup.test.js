@@ -182,3 +182,45 @@ test('ad group theming: an Add belongs in the ad group whose theme the search na
   assert.deepStrictEqual(by['gurgaon apartment buy'].theme_best, ['Apartments In Gurgaon', '3 BHK Apartments in Gurgaon']);
   assert.strictEqual(F.scorecard(fu.items).add.wrong_theme, 1);
 });
+
+test('a keyword in a paused ad group is not a keyword that can show (3 Dec 2026 export)', async () => {
+  const { buildLedger } = await lib('ledger-core.ts');
+  const searchTerms = [st('2026-11-16', 'villa in noida', 50)];
+  const calls = [call('2026-11-16', 'villa in noida', 'Add')];
+  const kw = (status_reasons) => ({ keyword_status: 'Enabled', status: status_reasons ? 'Not eligible' : 'Eligible', status_reasons, campaign: C, ad_group: 'Villa', keyword: 'villa in noida' });
+  const inv = { as_of: '2026-11-26', name: 'x', lists: [], negatives: [] };
+  const run = (k) => buildLedger(H, { from: '2026-11-16', to: '2026-11-26', grace: 3, projectOf: () => 'ivory', searchTerms, calls, keywords: [k], changes: [], inv }).searches[0].is_keyword;
+  assert.strictEqual(run(kw('')), true);
+  assert.strictEqual(run(kw('rarely served')), true, 'rarely served can still show');
+  assert.strictEqual(run(kw('ad group paused')), false, 'its ad group is paused: it cannot show');
+});
+
+test('meeting brief: done since a day, open past the deadline, due next, month by month', async () => {
+  const { buildLedger } = await lib('ledger-core.ts');
+  const F = await lib('followup-core.ts');
+  const { buildBrief } = await lib('brief-core.ts');
+  const changes = [
+    ch('2026-10-30T10:00:00', 'negative exact match keyword added', '-[ats pristine noida]'),
+    ch('2026-11-20T11:00:00', 'negative exact match keyword added', '-[gaur city flats]'),
+  ];
+  const inv = { as_of: '2026-11-26', name: 'x', lists: [], negatives: [neg('[ats pristine noida]', 'exact'), neg('[gaur city flats]', 'exact')] };
+  const searchTerms = [
+    st('2026-10-27', 'ats pristine noida', 100), st('2026-11-16', 'gaur city flats', 40), st('2026-11-19', 'gaur city flats', 30),
+    st('2026-11-16', 'mahagun mezzaria', 50), st('2026-11-24', 'supertech capetown', 20),
+  ];
+  const calls = [
+    call('2026-10-27', 'ats pristine noida', 'Exclude', '[ats pristine noida]'),
+    call('2026-11-16', 'gaur city flats', 'Exclude', 'gaur city flats'),
+    call('2026-11-16', 'mahagun mezzaria', 'Exclude'),
+    call('2026-11-24', 'supertech capetown', 'Exclude'),
+  ];
+  const led = buildLedger(H, { from: '2026-10-27', to: '2026-11-24', grace: 3, projectOf: () => 'ivory', searchTerms, calls, keywords: [], changes, inv });
+  const fu = F.buildFollowup(H, led, { inv, changes, searchTerms, keywords: [], asOf: '2026-11-25' });
+  const b = buildBrief(H, led, fu.items, { searchTerms, campaignDays: [{ day: '2026-11-16', campaign: C, cost: 500, clicks: 5, conv: 1 }], changes, since: '2026-11-18', scorecard: F.scorecard });
+  assert.strictEqual(b.changes_to, '2026-11-20T11:00:00');
+  assert.deepStrictEqual(b.done.ex.map((f) => [f.term, f.status]), [['gaur city flats', 'late']], 'went in 20 Nov, after its 19 Nov deadline');
+  assert.deepStrictEqual(b.open.ex.map((f) => f.term), ['mahagun mezzaria']);
+  assert.deepStrictEqual(b.due.map((t) => [t.tab, t.due, t.ex]), [['2026-11-24', '2026-11-27', 1]]);
+  assert.deepStrictEqual(b.months.map((m) => [m.month, m.st_cost, m.tabs, m.cd_cost, m.cd_days, m.negatives_added]), [['2026-10', 100, 1, 0, 0, 1], ['2026-11', 140, 2, 500, 1, 1]]);
+  assert.strictEqual(b.months[1].cost_after_deadline, 0, 'gaur city flats: 19 Nov is not after its 19 Nov deadline');
+});

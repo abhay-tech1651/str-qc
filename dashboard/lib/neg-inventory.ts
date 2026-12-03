@@ -1,6 +1,6 @@
 import "server-only";
 import { engineHelpers } from "./engine";
-import { getModel, readInventory, readTable } from "./store";
+import { getModel, liveInventory, readTable } from "./store";
 import { analyseInventory, type InvAnalysis } from "./neg-inventory-core";
 import { whoOf } from "./followup-core";
 
@@ -8,7 +8,7 @@ let cache: { key: string; out: InvAnalysis } | null = null;
 
 /** Every negative in the account (the last negative keyword report) checked against our keywords, searches and the sheet. */
 export function getInventory(): InvAnalysis | null {
-  const inv = readInventory();
+  const inv = liveInventory();
   if (!inv) return null;
   const m = getModel();
   const calls = readTable("agency_calls"), changes = readTable("changes");

@@ -29,6 +29,10 @@ const liveKw = (k: Record<string, unknown>): boolean => str(k.keyword_status) ==
 const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 
+/** The same words for keyword matching: singular, any order ("duplex flats in noida" = keyword "duplex flat in noida").
+ *  Google treats these as the same search, so an Add covered this way counts as done (kept in step with ledger-core). */
+const normWords = (q: string[]) => q.map((w) => (w.length > 4 && w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w)).sort().join(" ");
+
 export type Org = "ROI" | "County" | "Google" | "AGO" | "Other";
 /** Who made a change, from the change history's user: the name before @, and the organisation. Full addresses are never shown. */
 export function whoOf(user: string): { who: string; org: Org } {
@@ -107,6 +111,8 @@ export interface Followup {
   county_comment: string;
   /** wrong place: where it went instead (another ad group, or another campaign) */
   elsewhere: string;
+  /** an Exclude still open here: the other campaigns whose negatives already block this search (the agency may call it done) */
+  other_campaigns: string[];
   /** for an Add: the ad groups of the campaign whose theme fits the search best (none when no ad group's theme is in it) */
   theme_best: string[];
   /** for an Add that became a keyword: the ad group(s) it is in when none of them is one that fits its theme; else "" */
@@ -214,9 +220,9 @@ export function buildFollowup(H: Helpers, led: Ledger, inp: {
     if (km) {
       const q = H.tok(str(c.item));
       if (!q.length) continue;
-      const kk = join(q);
-      if (!kwEv.has(kk)) kwEv.set(kk, []);
-      kwEv.get(kk)!.push({ ...base, campaign: str(c.campaign), ad_group: str(c.ad_group), match: km[1].toLowerCase(), text: str(c.item) });
+      const nk = normWords(q);
+      if (!kwEv.has(nk)) kwEv.set(nk, []);
+      kwEv.get(nk)!.push({ ...base, campaign: str(c.campaign), ad_group: str(c.ad_group), match: km[1].toLowerCase(), text: str(c.item) });
     }
   }
   for (const l of negEv.values()) l.sort((a, b) => a.ts.localeCompare(b.ts));
@@ -225,7 +231,7 @@ export function buildFollowup(H: Helpers, led: Ledger, inp: {
   const kwCamps = new Map<string, Set<string>>();
   for (const k of inp.keywords) {
     if (!liveKw(k) || !str(k.campaign) || str(k.campaign) === "(all)") continue;
-    const kk = join(H.tok(str(k.keyword)));
+    const kk = normWords(H.tok(str(k.keyword)));
     if (!kk) continue;
     if (!kwCamps.has(kk)) kwCamps.set(kk, new Set());
     kwCamps.get(kk)!.add(str(k.campaign));
@@ -321,10 +327,13 @@ export function buildFollowup(H: Helpers, led: Ledger, inp: {
         status = COUNTY_KEEP.test(s.county_comment) ? "county_query" : asOf <= due ? "open_in_time" : groups.length ? "wrong_place" : "open_overdue";
       }
     } else {
-      const kk = join(q);
+      const kk = normWords(q);
+      // County does not want this for the project (config/intent.json not_for_us, e.g. Noida Extension for Ivory):
+      // an Add the sheet wrote for it must not be done, so it is never counted as missed
+      if (/^County does not want/.test(s.intent_why) && !s.is_keyword) status = "county_rule";
       // SOP rule 1: a brand search in a non-brand or competitor campaign belongs to the brand campaign, so an Add
       // there that is not done (or is blocked by a brand-word negative) is not counted against the agency
-      if (s.sop_brand && !(s.is_keyword && s.blocked !== "yes")) status = "sop_brand";
+      else if (s.sop_brand && !(s.is_keyword && s.blocked !== "yes")) status = "sop_brand";
       // County's rule (22 Nov 2026): other County project names are negated on purpose, so an Add they block is not missed
       else if (s.blocked === "yes") status = s.blockers.some((b) => b.county_rule) ? "county_rule" : asOf <= due ? "open_in_time" : "blocked";
       else if (s.is_keyword) {
@@ -368,6 +377,7 @@ export function buildFollowup(H: Helpers, led: Ledger, inp: {
       cost_after_done: type === "exclude" && doneDay ? spend(k, (d) => d > doneDay) : 0,
       conv: s.conv, intent: s.intent, intent_why: s.intent_why, written: s.neg_written, written_kind: s.neg_written_kind,
       county_comment: s.county_comment, elsewhere, theme_best, wrong_theme,
+      other_campaigns: type === "exclude" && isOpen ? [...new Set((inp.inv?.negatives ?? []).filter((n) => n.campaign !== s.campaign && H.blocks(n.match, n.words, q)).map((n) => n.campaign))].sort() : [],
     });
   }
   out.sort((a, b) => b.call_day.localeCompare(a.call_day) || b.cost_late - a.cost_late);

@@ -48,6 +48,7 @@ export function HowCell({ f }: { f: Followup }) {
   const d = f.done;
   if (!d) {
     if (f.status === "wrong_place") return <span className="text-bad">Only in {f.elsewhere}</span>;
+    if (f.other_campaigns?.length) return <span className="text-[12px] text-bad">Negated only in another campaign: {f.other_campaigns.map((c) => c.replace(/^ROI_|_Search.*$/g, "")).join(", ")}</span>;
     if (f.status === "elsewhere") return <span className="text-warn">Only in {f.elsewhere}</span>;
     return <span className="text-muted-foreground">–</span>;
   }

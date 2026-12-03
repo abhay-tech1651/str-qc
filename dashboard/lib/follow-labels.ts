@@ -20,7 +20,7 @@ export const STATUS: Record<"exclude" | "add", Record<string, { label: string; t
     blocked: { label: "Blocked by a negative", tone: "bad", means: "A negative in the account stops it, so it cannot show even as a keyword." },
     open_in_time: { label: "Not due yet", tone: "muted", means: "Still inside the agency's days to add it." },
     sop_brand: { label: "Brand search", tone: "info", means: "A brand search in a non-brand or competitor campaign: SOP rule 1 sends it to the brand campaign, so it is not counted." },
-    county_rule: { label: "Other County project", tone: "info", means: "Blocked by another County project's name, negated on purpose (County's rule of 22 Nov 2026), so it is not counted." },
+    county_rule: { label: "County's rule", tone: "info", means: "County does not want this search for the project (another County project, or a not-for-us word such as Noida Extension for Ivory), so the Add is not counted; it should be negated by its full search." },
   },
 };
 export const statusOf = (f: Pick<Followup, "type" | "status">) => STATUS[f.type][f.status] ?? { label: f.status, tone: "muted" as Tone, means: "" };
@@ -57,7 +57,7 @@ export function addSegs(c: Scorecard) {
     { key: "elsewhere", label: "only in another campaign", n: c.add.elsewhere, tone: "warn" as const },
     { key: "blocked", label: "blocked by a negative", n: c.add.blocked, tone: "bad" as const },
     { key: "brand", label: "brand search (belongs to the brand campaign)", n: c.add.sop_brand, tone: "info" as const },
-    { key: "county", label: "other County project (County's rule)", n: c.add.county_rule, tone: "info" as const },
+    { key: "county", label: "County does not want it (County's rule)", n: c.add.county_rule, tone: "info" as const },
     { key: "wait", label: "not due yet", n: c.add.open_in_time, tone: "muted" as const },
   ];
 }

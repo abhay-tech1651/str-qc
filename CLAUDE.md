@@ -83,5 +83,8 @@ Show, every day, in a form a layman and a senior manager can follow: what the ag
 - Overview warning when no keyword has gone in for 2+ days while Adds wait (`Audit.lastKeyword`): none since 23 Nov on this data.
 - Numbers (27 Nov data, tabs to 26 Nov): Excludes 1,398 of 2,031 on time (69%), 563 late, 50 not done, 20 wrong ad group, Rs 7,243 after deadlines; Adds 231 of 567 not done; Fix list 565 open, 353 past the deadline. Spend by intent: high 42%, medium 21%, competitor 11%, low 26% (low share 30% in the first week, 22% in the last); Cocoa's low-intent searches brought 51 of its 94 conversions.
 
+## Dispute-proofing of 3 Dec 2026 (cloud session)
+- ROI answered "it is done" for items the dashboard called not done. Fixed: Adds match keywords by the same words, singular and any order (`normWords` in ledger-core and followup-core: 24 such Adds were counted missed); Adds County does not want (`not_for_us`) are `county_rule`, and Fix type `county_no` ("Against County's rules") says "do not add, negate" or "pause these keywords, keep the negative" (it had asked ROI to add Noida Extension searches to Ivory Non-brand and remove -"noida extension"); open Excludes carry `other_campaigns` (negated only in another campaign: 59 of 67). Found: the sheet has no 30 Nov tab (129 searches, Rs 17,836). Note: `data/notes/2026-12-03-dispute-proofing.md`. Next: import shared negative list downloads (all open-Exclude campaigns use lists; pre-1 Oct words unknown).
+
 ## Open items
 See "Open items" in `docs/HANDOVER.md`. Also: load the contents of the shared negative lists; recheck the 18 Nov tab after ROI's Monday update; the Ads Script automation is not connected; trim the `/searches` payload (about 2.7 MB).

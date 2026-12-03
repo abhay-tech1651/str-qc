@@ -94,7 +94,7 @@ export function getFollowup(led: Ledger): FollowupResult {
 
 /* ------------------------------------------------------------------ the fix list: one row per thing to do, with where to do it */
 
-export type FixType = "junk_open" | "add_open" | "add_blocked" | "county_comment" | "neg_blocks_good" | "results_blocked" | "keyword_blocked" | "not_reviewed" | "ctm";
+export type FixType = "junk_open" | "add_open" | "add_blocked" | "county_comment" | "neg_blocks_good" | "results_blocked" | "keyword_blocked" | "not_reviewed" | "ctm" | "county_no";
 export interface FixItem {
   type: FixType;
   id: string;
@@ -132,6 +132,7 @@ export const FIX_TYPES: { type: FixType; title: string; who: string; why: string
   { type: "keyword_blocked", title: "Negatives switching off our keywords", who: "Agency", why: "A campaign-wide negative blocks keywords that are enabled in the same campaign: those keywords cannot show for the searches they were bought for." },
   { type: "results_blocked", title: "Searches with conversions now blocked", who: "County to decide", why: "These searches brought a conversion (Google's count, not a CRM lead), but a negative now blocks them, and either the sheet never asked to exclude them or they show buying intent. Left out on purpose: the sheet's own Excludes of low-intent searches (another builder's project, done as asked) and County's other project names." },
   { type: "not_reviewed", title: "Searches missing from the sheet", who: "Agency", why: "They cost money in the period but are in no tab of the STR sheet, so nobody has judged them." },
+  { type: "county_no", title: "Against County's rules", who: "Agency", why: "Searches or keywords County does not want for that project (config/intent.json, not_for_us: for example Noida Extension and Greater Noida for Ivory, Noida Extension for Clove, villas for Ivory and Jade). The sheet says Add, or our own keywords still target them. Do not add them; pause those keywords and keep the negative; negate the searches by their full search." },
   { type: "ctm", title: "Google's CTM campaign", who: "Google's CTM team (through County)", why: "Sheet calls in the CTM campaign, which Google's team runs: Excludes not blocked and Adds not done there. They go to Google's team through County, so they carry no agency deadline. County put the CTM Adds on hold on 25 Nov until November is compared with Ivory Non-brand." },
 ];
 
@@ -148,6 +149,9 @@ export function fixList(led: Ledger): FixItem[] {
 function fixListNow(led: Ledger): FixItem[] {
   // deadlines are judged on the day the data describes, the same day the follow-through uses
   const today = dataAsOf();
+  // the other campaigns that already have a negative for an open Exclude: the agency may answer "it's done"
+  const fuMap = new Map(getFollowup(led).items.map((f) => [f.id, f]));
+  const otherNeg = (id: string) => { const o = fuMap.get(id)?.other_campaigns ?? []; return o.length ? `A negative for it is already in ${o.join(", ")}: another campaign, so the search still runs here.` : ""; };
   const rows: Omit<FixItem, "due" | "overdue">[] = [];
   const out = { push: (f: Omit<FixItem, "due" | "overdue">) => rows.push(f) };
   // negatives that block searches we want are listed once per negative (below), so an Add they block is not listed again
@@ -180,7 +184,11 @@ function fixListNow(led: Ledger): FixItem[] {
       const partly = s.blocked === "partly" ? `Blocked only in ${s.blockers.map((b) => b.ad_group).filter(Boolean).join(", ")}; it also ran in ${s.ad_groups.filter((g) => !s.blockers.some((b) => b.ad_group === g)).join(", ")}.` : "";
       out.push({ type: ctm ? "ctm" : "junk_open", id: s.id, project: s.project, campaign: s.campaign, ad_group: ag, term: s.term,
         todo: `Add negative ${neg}${why}`, where: negPath(s.campaign, ""),
-        cost: s.cost, conv: s.conv, since: s.call_day, note: [partly, listNote(s), ccNote].filter(Boolean).join(" ") });
+        cost: s.cost, conv: s.conv, since: s.call_day, note: [partly, otherNeg(s.id), listNote(s), ccNote].filter(Boolean).join(" ") });
+    } else if (s.verdict === "Add" && !s.is_keyword && /^County does not want/.test(s.intent_why)) {
+      out.push({ type: "county_no", id: s.id, project: s.project, campaign: s.campaign, ad_group: ag, term: s.term,
+        todo: `Do not add. ${s.intent_why[0].toUpperCase()}${s.intent_why.slice(1)}: change the sheet to Exclude and add negative "${s.term}"`, where: negPath(s.campaign, ""),
+        cost: s.cost, conv: s.conv, since: s.call_day, note: ccNote });
     } else if (s.verdict === "Add" && s.blocked !== "yes" && !s.is_keyword && !s.sop_brand) {
       // ad group theming: add it in the ad group whose theme the search names (Apartments In Gurgaon for "apartment in gurgaon")
       const fit = bestGroups(engineHelpers(), led.ad_groups_of[s.campaign] ?? s.ad_groups, s.term).best;
@@ -219,11 +227,22 @@ function fixListNow(led: Ledger): FixItem[] {
   // negatives that switch off our own enabled keywords (campaign level), from the full negative list
   const inv = readInventory() ? getInventory() : null;
   // SOP rule 1: our brand words negated in a non-brand or competitor campaign send brand searches to the brand campaign
+  const tokJoin = (t: string) => t.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean).join(" ");
+  const notForUs = (project: string) => ((intentRules()?.not_for_us ?? {}) as Record<string, string[]>)[project]?.map(tokJoin) ?? [];
   const brandW = (intentRules()?.brand_words ?? []).map((w) => w.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean).join(" "));
   const sopBrand = (campaign: string, text: string) => /non[_ -]?brand|competitor/i.test(campaign) && !/ctm/i.test(campaign) && brandW.includes(text.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean).join(" "));
   for (const r of inv?.risky ?? []) {
     if (r.level !== "campaign" || !r.keywords.length || sopBrand(r.campaign, r.text)) continue;
     if (done.has(`${r.campaign}${r.text.toLowerCase()}`)) continue;
+    // keywords County does not want for the project: the negative is right, the keywords should be paused
+    const nfu = notForUs(r.project);
+    const unwanted = r.keywords.filter((k) => nfu.some((w) => ` ${tokJoin(k.replace(/\s*\([^)]*\)\s*$/, ""))} `.includes(` ${w} `)));
+    if (unwanted.length && unwanted.length === r.keywords.length) {
+      out.push({ type: "county_no", id: `kwno-${r.campaign}-${r.text}`, project: r.project, campaign: r.campaign, ad_group: "", term: unwanted.slice(0, 6).join(", ") + (unwanted.length > 6 ? ` and ${unwanted.length - 6} more` : ""),
+        todo: `Pause ${unwanted.length === 1 ? "this keyword" : `these ${unwanted.length} keywords`}: County does not want them for this project. Keep the negative ${r.text}`, where: `Campaigns › ${r.campaign} › Keywords › Search keywords`,
+        cost: 0, conv: r.conv, since: r.added_on, note: "", neg: r.text, instead: "Pause the keywords; keep the negative" });
+      continue;
+    }
     out.push({ type: "keyword_blocked", id: `kw\u0001${r.campaign}\u0001${r.text}`, project: r.project, campaign: r.campaign, ad_group: "", term: r.keywords.slice(0, 6).join(", ") + (r.keywords.length > 6 ? ` and ${r.keywords.length - 6} more` : ""),
       todo: `Remove or narrow negative ${r.text} (blocks ${r.keywords.length} keyword${r.keywords.length === 1 ? "" : "s"})`, where: negPath(r.campaign, ""),
       cost: 0, conv: r.conv, since: r.added_on, note: r.added_by ? `Added by ${r.added_by}.` : "",

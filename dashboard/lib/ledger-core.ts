@@ -135,6 +135,10 @@ export function dueDay(day: string, grace: number): string {
   return wd === 6 ? addDay(d, 2) : wd === 0 ? addDay(d, 1) : d;
 }
 
+/** The same words for keyword matching: singular, any order ("duplex flats in noida" = keyword "duplex flat in noida").
+ *  Google treats these as the same search, so an Add covered this way counts as done (kept in step with followup-core). */
+const normWords = (q: string[]) => q.map((w) => (w.length > 4 && w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w)).sort().join(" ");
+
 export function campaignKind(c: string): string {
   // Google's team runs the Ivory CTM campaign; a CTM campaign ROI created (its name starts with ROI) is ROI's (owner, 25 Nov 2026)
   if (/ctm/i.test(c) && !/^roi/i.test(c)) return "Run by Google (CTM)";
@@ -227,17 +231,18 @@ export function buildLedger(H: Helpers, inp: {
   for (const k of inp.keywords) if (liveKw(k)) addGroup(str(k.campaign), str(k.ad_group));
 
   // enabled keywords per campaign, by their words
+  const kwNorm = new Set<string>();
   const kw = new Set<string>();
   for (const k of inp.keywords) {
     if (!liveKw(k) || !str(k.campaign) || str(k.campaign) === "(all)") continue;
     const q = H.tok(str(k.keyword));
-    if (q.length) kw.add(keyOf(str(k.campaign), q));
+    if (q.length) { kw.add(keyOf(str(k.campaign), q)); kwNorm.add(`${str(k.campaign)}\u0001${normWords(q)}`); }
   }
   // keywords added after the keyword report was downloaded show in the change history
   for (const x of inp.changes) {
     if (!/^(exact|phrase|broad) match keyword added/i.test(str(x.kind))) continue;
     const q = H.tok(str(x.item));
-    if (q.length) kw.add(keyOf(str(x.campaign), q));
+    if (q.length) { kw.add(keyOf(str(x.campaign), q)); kwNorm.add(`${str(x.campaign)}\u0001${normWords(q)}`); }
   }
 
   // the sheet's calls up to the end of the period, per search
@@ -302,7 +307,7 @@ export function buildLedger(H: Helpers, inp: {
     const block_kind: Search["block_kind"] = blocked === "yes" && blockers.length ? blockers[0].kind : "";
     const written = withNeg ? H.tok(str(withNeg.neg_term)) : [];
     const neg_written_kind: WrittenKind = !written.length ? "none" : !written.every((x) => a.q.includes(x)) ? "different" : kindOf(written, a.q, str(withNeg?.neg_term).trim().startsWith("[") ? "exact" : "broad");
-    const is_keyword = kw.has(k);
+    const is_keyword = kw.has(k) || kwNorm.has(`${a.campaign}\u0001${normWords(a.q)}`);
 
     const exDay = verdict === "Exclude" && firstEx ? str(firstEx.day) : "";
     const cost_after_call = exDay ? rows.filter((r) => str(r.day) > exDay).reduce((s, r) => s + num(r.cost), 0) : 0;

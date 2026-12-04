@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Database } from "lucide-react";
-import { getModel, hasData } from "@/lib/store";
+import { getModel, hasData, loadedFiles } from "@/lib/store";
 import { ledgerDays } from "@/lib/ledger";
 import { getBrief } from "@/lib/brief";
 import type { MonthRow } from "@/lib/brief-core";
 import type { Followup } from "@/lib/followup-core";
 import { cn, dlong, dshort, inr, n0 } from "@/lib/format";
 import { Card, EmptyState, Explain, PageHeader, Section } from "@/components/ui";
+import { EvidenceTable } from "@/components/meeting-evidence";
+import { NegHurtTable } from "@/components/neg-hurt-table";
 import { CopyText } from "@/components/copy-text";
 import { UpToPicker } from "@/components/upto-picker";
 
@@ -74,91 +76,193 @@ export default async function MeetingPage({ searchParams }: { searchParams: Prom
   const months = brief.months.filter((x) => x.card || x.st_days);
   const cols = months.slice(-3);
 
+  // the raw files behind each source: the ones that cover the days on this page, newest first
+  const files = loadedFiles();
+  const fileList = (kind: string, from = "") => files.filter((f) => f.kind === kind && (!from || String(f.last_day ?? "") >= from))
+    .sort((a, b) => String(b.last_day ?? "").localeCompare(String(a.last_day ?? "")) || b.loaded_at.localeCompare(a.loaded_at));
+  const fname = (kind: string) => fileList(kind)[0]?.name ?? "(not loaded)";
+  const monthStart = `${addDay(asOf, -40).slice(0, 8)}01`;
+  const SRC: { what: string; covers: string; kind: string; from?: string; gives: string }[] = [
+    { what: "Change history", covers: `to ${stamp(S.changes_to)}`, kind: "changes", from: addDay(asOf, -21), gives: "when each negative or keyword went in, who, where" },
+    { what: "Negative keyword report", covers: `as of ${dlong(S.negatives_of)}`, kind: "negative_inventory", gives: "every negative in the account today (campaign, ad group, shared list)" },
+    { what: "Search keyword report", covers: `as of ${dlong(S.keywords_of)}`, kind: "keywords", gives: "every keyword today, enabled or paused" },
+    { what: "Search terms report", covers: `to ${dlong(S.search_terms_to)}`, kind: "search_terms", from: addDay(asOf, -21), gives: "what people searched, by day, with cost and conversions" },
+    { what: "Agency STR sheet", covers: `tabs to ${dlong(S.sheet_to)}`, kind: "agency_sheet", gives: "the agency's calls (Add / Exclude) and County's comments" },
+    { what: "Campaign report", covers: `to ${dlong(S.campaigns_to)}`, kind: "campaign_days", from: monthStart, gives: "spend and conversions per campaign per day (month totals)" },
+  ];
+
+  const labels = Object.fromEntries(m.campaigns.map((c) => [c.id, c.label]));
+  const spent = (f: Followup) => f.cost_before + f.cost_grace + f.cost_late;
+  const exAllOnTime = D.ex.length > 0 && exLate === 0;
+  const negKw = negHurt.filter((f) => f.type === "keyword_blocked");
+  const negSearch = negHurt.filter((f) => f.type === "neg_blocks_good");
+  const nov = cols.length >= 2 ? cols[cols.length - 2] : null, oct = cols.length >= 3 ? cols[cols.length - 3] : null;
+  const cpc = (c: MonthRow | null) => (c && c.cd_conv ? c.cd_cost / c.cd_conv : 0);
+  const cpcChange = cpc(nov) && cpc(oct) ? Math.round((100 * (cpc(nov) - cpc(oct))) / cpc(oct)) : null;
+
+  const tiles: { href: string; label: string; value: string; sub: string; tone: "good" | "bad" | "warn" | "" }[] = [
+    { href: "#done", label: "Excludes that went in since " + dshort(since), value: `${n0(D.ex.length - exLate)} of ${n0(D.ex.length)}`, sub: "on time", tone: exAllOnTime ? "good" : exLate ? "warn" : "" },
+    { href: "#adds", label: "Adds past the deadline", value: n0(O.add.length), sub: `${n0(O.add.filter((f) => f.conv > 0).length)} of them converted`, tone: O.add.length ? "bad" : "good" },
+    { href: "#negatives", label: "Negatives hurting us", value: n0(negHurt.length), sub: `${n0(negSearch.length)} block searches · ${n0(negKw.length)} block keywords`, tone: negHurt.length ? "bad" : "good" },
+    { href: "#comments", label: "County comments open", value: n0(comments.length), sub: "no reply or no action", tone: comments.length ? "warn" : "good" },
+    { href: "#results", label: "Cost per conversion", value: cpcChange === null ? "–" : `${cpcChange > 0 ? "+" : ""}${cpcChange}%`, sub: nov && oct ? `agency campaigns, CTM left out: ${monthName(nov.month)} vs ${monthName(oct.month)}` : "needs two whole months", tone: cpcChange === null ? "" : cpcChange > 0 ? "bad" : "good" },
+  ];
+
   return (
     <>
       <PageHeader
         eyebrow={`Meeting brief · Google Ads changes to ${stamp(S.changes_to)}`}
-        title="What to raise, and what is already done"
-        description={<>Every line here is as of the change history&apos;s last line, <b className="text-foreground">{stamp(S.changes_to)}</b>. Anything the agency did after that is not in these files: when they say &quot;it has been done&quot;, ask the day and time, and check it in Google Ads (Tools › Change history) or load a fresh change history.</>}
+        title="What to raise, and how to prove it"
+        description={<>Every number is as of the change history&apos;s last line, <b className="text-foreground">{stamp(S.changes_to)}</b>. Each point says which file it comes from and how to check it yourself in Google Ads. Click any search to open its proof: every day it cost money and every change-history line that touched it.</>}
         actions={<><CopyText text={text} label="Copy the points" /><UpToPicker days={ledgerDays().days} value={led.to} /></>}
       />
 
-      <Card className="mb-2 p-4 text-[13px]">
-        <div className="mb-2 font-medium">Checked against</div>
-        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-          <span>Change history: to <b>{stamp(S.changes_to)}</b></span>
-          <span>Negative keyword report: <b>{dlong(S.negatives_of)}</b></span>
-          <span>Keyword report: <b>{dlong(S.keywords_of)}</b></span>
-          <span>Search terms: to <b>{dlong(S.search_terms_to)}</b></span>
-          <span>Agency sheet: tabs to <b>{dlong(S.sheet_to)}</b></span>
-          <span className={cn(S.campaigns_to < S.search_terms_to && "text-warn")}>Campaign report: to <b>{dlong(S.campaigns_to)}</b>{S.campaigns_to < S.search_terms_to ? " (older: load a new one for full month totals)" : ""}</span>
-        </div>
-      </Card>
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {tiles.map((t) => (
+          <a key={t.label} href={t.href} className="rounded-xl border bg-card p-4 transition-colors hover:bg-muted/40">
+            <div className="text-[12px] text-muted-foreground">{t.label}</div>
+            <div className={cn("tabular mt-1 text-2xl font-semibold", t.tone === "bad" && "text-bad", t.tone === "warn" && "text-warn", t.tone === "good" && "text-good")}>{t.value}</div>
+            <div className="mt-0.5 text-[12px] text-muted-foreground">{t.sub}</div>
+          </a>
+        ))}
+      </div>
 
-      <Section
-        title={<>Done since {dlong(since)}</>}
-        description={<>Do not raise these: the change history shows them going in. {n0(D.ex.length)} Excludes went in ({n0(exLate)} after their deadline) and {n0(D.add.length)} sheet Adds became keywords. In all (sheet calls included), {n0(D.negatives)} negatives and {n0(D.keywords)} keywords were added in the agency campaigns.</>}
+      <Section title="The data behind every number" description={<>The raw files are in your Downloads folder, and a copy of each is kept in the locked archive. A number on this page can only be as new as the file it comes from: when the agency says something was done after these dates, load fresh files on <Link href="/data" className="text-primary hover:underline">Import data</Link>.</>}>
+        <Card className="overflow-x-auto">
+          <table className="w-full text-[13px]">
+            <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className={TH}>Source</th><th className={TH}>Covers</th><th className={TH}>File(s) used</th><th className={TH}>What it proves</th></tr></thead>
+            <tbody className="divide-y">{SRC.map((x) => {
+              const l = fileList(x.kind, x.from);
+              const stale = x.kind === "campaign_days" && S.campaigns_to < S.search_terms_to;
+              return (
+                <tr key={x.kind}>
+                  <td className={cn(TD, "font-medium")}>{x.what}</td>
+                  <td className={cn(TD, "whitespace-nowrap", stale && "text-warn")}>{x.covers}{stale ? " (older than the search terms)" : ""}</td>
+                  <td className={cn(TD, "min-w-[300px] text-[12.5px]")}>{l.length ? l.slice(0, 4).map((f) => <span key={f.sha} className="block"><span className="font-mono">{f.name}</span><span className="text-muted-foreground"> · {n0(f.rows)} rows{f.first_day ? ` · ${dshort(f.first_day)}–${dshort(String(f.last_day))}` : ""}</span></span>) : <span className="text-muted-foreground">not loaded</span>}{l.length > 4 ? <span className="block text-muted-foreground">and {l.length - 4} older</span> : null}</td>
+                  <td className={cn(TD, "text-[12.5px] text-muted-foreground")}>{x.gives}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </Card>
+      </Section>
+
+      <Point id="done" n={1} tone="good" title={`Excludes: ${n0(D.ex.length - exLate)} of ${n0(D.ex.length)} went in on time since ${dlong(since)}`}
+        claim={<>Do not raise these: the change history shows each one going in. In all, {n0(D.negatives)} negatives and {n0(D.keywords)} keywords were added in the agency campaigns since {dshort(since)} (sheet calls included).</>}
+        check={[
+          <>Google Ads › Tools › <b>Change history</b>, set the dates to {dshort(since)}–{dshort(asOf)}, filter <b>Keywords › Negative keyword</b>.</>,
+          <>Or open <span className="font-mono">{fname("changes")}</span> in Excel and filter the Changes column for &quot;Negative&quot;.</>,
+          <>Click a tab below to see each of its calls, then a search to see the exact change line (time, person, where).</>,
+        ]}
         action={<div className="no-print flex flex-wrap items-center gap-1.5 text-[12.5px]"><span className="text-muted-foreground">Since</span>{quick.map((x) => <Link key={x.label} href={q({ since: x.d })} className={cn("rounded-md border px-2 py-1 hover:bg-muted", since === x.d && "border-primary bg-accent")}>{x.label}</Link>)}
-          <form className="flex items-center gap-1" method="get">{one(sp.to) ? <input type="hidden" name="to" value={one(sp.to)} /> : null}<input type="date" name="since" defaultValue={since} className="h-7 rounded-md border bg-background px-1.5" aria-label="Since" /><button className="rounded-md border px-2 py-1 hover:bg-muted">Go</button></form></div>}
-      >
+          <form className="flex items-center gap-1" method="get">{one(sp.to) ? <input type="hidden" name="to" value={one(sp.to)} /> : null}<input type="date" name="since" defaultValue={since} className="h-7 rounded-md border bg-background px-1.5" aria-label="Since" /><button className="rounded-md border px-2 py-1 hover:bg-muted">Go</button></form></div>}>
         {D.byTab.length ? (
-          <Card className="overflow-x-auto">
-            <table className="w-full text-[13px]">
-              <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className={TH}>Sheet tab</th><th className={cn(TH, "text-right")}>Excludes went in</th><th className={cn(TH, "text-right")}>of them late</th><th className={cn(TH, "text-right")}>Adds now keywords</th><th className={TH}>Went in on</th></tr></thead>
-              <tbody className="divide-y">{D.byTab.map((t) => <tr key={t.tab}><td className={TD}><Link className="hover:underline" href={`/daily?tab=${t.tab}#calls`}>{dshort(t.tab)}</Link></td><td className={cn(TD, "tabular text-right")}>{n0(t.ex)}</td><td className={cn(TD, "tabular text-right", t.ex_late && "text-warn")}>{t.ex_late ? n0(t.ex_late) : "–"}</td><td className={cn(TD, "tabular text-right")}>{t.add ? n0(t.add) : "–"}</td><td className={TD}>{t.days.map(dshort).join(", ")}</td></tr>)}</tbody>
-            </table>
-          </Card>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {D.byTab.map((t) => (
+              <Link key={t.tab} href={`/daily?tab=${t.tab}#calls`} className="rounded-lg border bg-card p-3 hover:bg-muted/40">
+                <div className="flex items-baseline justify-between"><span className="font-medium">{dshort(t.tab)} tab</span><span className={cn("text-[12px]", t.ex_late ? "text-warn" : "text-good")}>{t.ex_late ? `${t.ex_late} late` : "all on time"}</span></div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", t.ex_late ? "bg-warn" : "bg-good")} style={{ width: `${t.ex ? (100 * (t.ex - t.ex_late)) / t.ex : 0}%` }} /></div>
+                <div className="mt-2 text-[12.5px] text-muted-foreground">{n0(t.ex)} Excludes{t.add ? ` · ${n0(t.add)} Adds` : ""} · went in {t.days.map(dshort).join(", ")}</div>
+              </Link>
+            ))}
+          </div>
         ) : <Card className="p-4 text-sm text-muted-foreground">Nothing from the sheet went in since {dlong(since)}.</Card>}
-      </Section>
+      </Point>
 
-      <Section title="Still open past the deadline" description={<>Only what the data shows as not done on {stamp(S.changes_to)}. Each line names the search, the campaign and the tab, so it can be looked up while you talk.</>}>
-        <OpenTable title={`Excludes not blocked (${n0(O.ex.length)})`} empty="None: every Exclude past its deadline is blocked." rows={O.ex.map((f) => [f.term, lab(f.campaign) + (f.ad_groups[0] ? ` › ${f.ad_groups[0]}` : ""), dshort(f.call_day), dshort(f.due), `${over(f)} days`, inr(f.cost_late), f.written || "–"])}
-          head={["Search", "Campaign › ad group", "Tab", "Due", "Overdue", "₹ after due", "Sheet wrote"]} />
-        <OpenTable title={`Excludes in another ad group (${n0(O.wrong.length)})`} empty="None." rows={O.wrong.map((f) => [f.term, lab(f.campaign), f.ad_groups.join(", "), f.elsewhere, dshort(f.call_day), inr(f.cost_late)])}
-          head={["Search", "Campaign", "It runs in", "The negative is in", "Tab", "₹ after due"]} note="A negative in one ad group does not stop the search in the others: it must be at campaign level, or in the ad group where the search runs." />
-        <OpenTable title={`Adds not done (${n0(O.add.length)})`} empty="None." limit={25} rows={O.add.map((f) => [f.term, lab(f.campaign), into(f), dshort(f.call_day), dshort(f.due), f.conv ? n0(f.conv) : "–", inr(f.cost_before + f.cost_grace + f.cost_late), addWhy(f)])}
-          head={["Search", "Campaign", "Add into (its theme)", "Tab", "Due", "Conv", "Spent", "Why open"]} more={O.add.length > 25 ? <>The other {n0(O.add.length - 25)} are on the <Link href="/fix?type=add_open" className="text-primary hover:underline">Fix list</Link>.</> : null} />
-        <OpenTable title={`Negatives hurting us (${n0(negHurt.length)})`} empty="None." limit={10} rows={negHurt.map((f) => [f.todo, lab(f.campaign), f.term])} head={["What to do", "Campaign", "What it blocks"]}
-          more={negHurt.length > 10 ? <>All {n0(negHurt.length)} on the <Link href="/negatives" className="text-primary hover:underline">Negatives</Link> page.</> : null} />
-        <OpenTable title={`County comments not answered (${n0(comments.length)})`} empty="None." limit={10} rows={comments.map((f) => [f.term, lab(f.campaign), f.note.replace(/^County wrote: /, ""), f.todo])} head={["Search", "Campaign", "County wrote", "Still to do"]}
-          more={comments.length > 10 ? <>All {n0(comments.length)} on the <Link href="/fix?type=county_comment" className="text-primary hover:underline">Fix list</Link>.</> : null} />
-      </Section>
+      <Point id="adds" n={2} tone="bad" title={`Adds: ${n0(O.add.length)} searches the sheet said to Add are still not keywords`}
+        claim={<>Past their deadline on {stamp(S.changes_to)}. Ordered by what they converted, then by what they cost: the first lines are the money we are leaving on the table. &quot;Why open&quot; says what the data found.</>}
+        check={[
+          <>Google Ads › the campaign › <b>Keywords</b>, search the words: the keyword is not there, or it is paused.</>,
+          <>Or open <span className="font-mono">{fname("keywords")}</span> and search the words (any order, singular or plural count as the same).</>,
+          <>The sheet: open the tab named in the row, find the search, the Action column says Add.</>,
+        ]}>
+        <EvidenceTable labels={labels} right={[4, 5]} head={["Search", "Campaign › add into", "Sheet tab", "Due", "Conv", "Spent", "Why open"]}
+          rows={O.add.map((f) => ({ id: f.id, tone: f.conv > 0 ? "bad" : "", cells: [f.term, `${lab(f.campaign)}${into(f) ? ` › ${into(f)}` : ""}`, dshort(f.call_day), dshort(f.due), f.conv ? n0(f.conv) : "–", inr(spent(f)), addWhy(f)] }))} />
+      </Point>
 
-      <Section title="Due next: not late yet" description="Raise these as reminders, not as misses.">
+      <Point id="negatives" n={3} tone="bad" title={`Negatives hurting us: ${n0(negHurt.length)}`}
+        claim={<>Each one is a negative in the account today that stops searches we want ({n0(negSearch.length)}) or switches off our own enabled keywords ({n0(negKw.length)}). A broad or phrase negative blocks every search that contains its words, in any order. The fix is the same each time: take it out, and negate the junk searches it was meant for by their full search.</>}
+        check={[
+          <>Google Ads › the campaign › Keywords › <b>Negative keywords</b>, search the negative: its match type and level are as shown.</>,
+          <>Or open <span className="font-mono">{fname("negative_inventory")}</span> and filter the Negative keyword column.</>,
+          <>For &quot;blocks keywords&quot;: open <span className="font-mono">{fname("keywords")}</span>, filter the same campaign, and search the word: those enabled keywords contain it.</>,
+        ]}>
+        <NegHurtTable rows={negHurt} labels={labels} />
+      </Point>
+
+      <Point id="wrong" n={4} tone="warn" title={`Excludes in the wrong ad group: ${n0(O.wrong.length)}`}
+        claim="The negative went in, but in another ad group, so the search keeps running where it ran. It must be at campaign level, or in the ad group where the search runs."
+        check={[
+          <>Open <span className="font-mono">{fname("search_terms")}</span>: the search ran in the ad group under &quot;It runs in&quot;.</>,
+          <>Open <span className="font-mono">{fname("negative_inventory")}</span>: the negative sits only in the ad group under &quot;The negative is in&quot;.</>,
+        ]}>
+        {O.wrong.length ? <EvidenceTable labels={labels} right={[5]} head={["Search", "Campaign", "It runs in", "The negative is in", "Sheet tab", "₹ after due"]}
+          rows={O.wrong.map((f) => ({ id: f.id, cells: [f.term, lab(f.campaign), f.ad_groups.join(", "), f.elsewhere, dshort(f.call_day), inr(f.cost_late)] }))} /> : <Card className="p-4 text-sm text-muted-foreground">None.</Card>}
+      </Point>
+
+      <Point id="excludes" n={5} tone={O.ex.length ? "warn" : "good"} title={`Excludes not blocked: ${n0(O.ex.length)}`}
+        claim={<>Past the deadline and no negative blocks them anywhere in the campaign. Spend after the deadline in total: <b>{inr(O.ex.reduce((s, f) => s + f.cost_late, 0))}</b>. Where that is ₹0 the search has stopped on its own: close it as housekeeping, not as a fight.</>}
+        check={[
+          <>Open <span className="font-mono">{fname("negative_inventory")}</span>, filter the campaign: no negative contains all the words of the search.</>,
+          <>Click a row: the proof lists every day it cost money after the deadline.</>,
+        ]}>
+        {O.ex.length ? <EvidenceTable labels={labels} right={[4, 5]} head={["Search", "Campaign › ad group", "Sheet tab", "Due", "Days over", "₹ after due", "Sheet wrote"]}
+          rows={O.ex.map((f) => ({ id: f.id, tone: f.cost_late > 0 ? "bad" : "", cells: [f.term, lab(f.campaign) + (f.ad_groups[0] ? ` › ${f.ad_groups[0]}` : ""), dshort(f.call_day), dshort(f.due), n0(over(f)), inr(f.cost_late), f.written || "–"] }))} /> : <Card className="p-4 text-sm text-muted-foreground">None: every Exclude past its deadline is blocked.</Card>}
+      </Point>
+
+      <Point id="comments" n={6} tone="warn" title={`County comments not answered: ${n0(comments.length)}`}
+        claim="County wrote a comment in the sheet, and either nobody replied or the data shows nothing was done about it."
+        check={[<>The sheet: open the tab, find the search, read County&apos;s comment and the reply column next to it.</>, <>All of them, with a CSV for the agency, on the <Link href="/fix?type=county_comment" className="text-primary hover:underline">Fix list</Link>.</>]}>
+        {comments.length ? <EvidenceTable labels={labels} limit={10} head={["Search", "Campaign", "County wrote", "Still to do"]}
+          rows={comments.map((f) => ({ id: null, cells: [f.term, lab(f.campaign), f.note.replace(/^County wrote: /, ""), f.todo] }))} /> : <Card className="p-4 text-sm text-muted-foreground">None.</Card>}
+      </Point>
+
+      <Point id="due" n={7} tone="" title="Due next: reminders, not misses"
+        claim="These calls are inside their deadline. Raise them only as a reminder."
+        check={[<>The sheet: the tab&apos;s Add and Exclude rows. The deadline is the tab&apos;s day plus {led.grace} working days; a weekend moves it to Monday.</>]}>
         {brief.due.length ? (
-          <Card className="overflow-x-auto"><table className="w-full text-[13px]"><thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className={TH}>Sheet tab</th><th className={TH}>Due</th><th className={cn(TH, "text-right")}>Excludes</th><th className={cn(TH, "text-right")}>Adds</th></tr></thead>
-            <tbody className="divide-y">{brief.due.map((t) => <tr key={t.tab}><td className={TD}>{dshort(t.tab)}</td><td className={TD}>{dlong(t.due)}</td><td className={cn(TD, "tabular text-right")}>{n0(t.ex)}</td><td className={cn(TD, "tabular text-right")}>{n0(t.add)}</td></tr>)}</tbody></table></Card>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{brief.due.map((t) => (
+            <div key={t.tab} className="rounded-lg border bg-card p-3"><div className="font-medium">{dshort(t.tab)} tab</div><div className="text-[12.5px] text-muted-foreground">due {dlong(t.due)}</div><div className="mt-1 text-[13px]">{n0(t.ex)} Excludes · {n0(t.add)} Adds</div></div>
+          ))}</div>
         ) : <Card className="p-4 text-sm text-muted-foreground">Nothing is waiting inside its deadline.</Card>}
-      </Section>
+      </Point>
 
-      <Section title="Month by month" description={<>The agency campaigns (Google&apos;s CTM campaign left out). A month is complete only where its days say so: compare whole months, or the same days.</>}>
+      <Point id="results" n={8} tone={cpcChange !== null && cpcChange > 0 ? "bad" : ""} title="Results: month by month"
+        claim={<>The agency campaigns only (Google&apos;s CTM campaign left out). Compare whole months only: a month marked &quot;x of y days&quot; is not complete. Conversions are Google&apos;s count, not CRM leads.</>}
+        check={[
+          <>Google Ads › Campaigns, set the date to the month, filter out the CTM campaign: total Cost and Conversions match the Spend and Conversions rows.</>,
+          <>Or open the campaign report files ({fileList("campaign_days", monthStart).map((f) => f.name).slice(0, 4).join(", ") || "none loaded"}) and add up Cost and Conversions for the month.</>,
+        ]}>
         <Card className="overflow-x-auto">
           <table className="w-full text-[13px]">
             <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className={TH}></th>{cols.map((c) => <th key={c.month} className={cn(TH, "text-right")}>{monthName(c.month)}</th>)}</tr></thead>
             <tbody className="divide-y">{monthRows(cols).map((r) => <tr key={r.label} className={r.head ? "bg-muted/30" : ""}><td className={cn(TD, r.head ? "font-medium" : "pl-5 text-muted-foreground")}>{r.label}</td>{r.cells.map((c, i) => <td key={i} className={cn(TD, "tabular text-right")}>{c}</td>)}</tr>)}</tbody>
           </table>
         </Card>
-        <Explain>Spend and conversions: the campaign report where it covers the month, else Google&apos;s search terms report (which leaves out the searches Google does not name, about 40% of the money). Conversions are Google&apos;s count, not CRM leads. Buying intent comes from County&apos;s words in config/intent.json (see Search quality). Follow-through counts the sheet tabs of each month, checked against the change history to {stamp(S.changes_to)}.</Explain>
-      </Section>
+        <Explain>Named searches: Google&apos;s search terms report, which leaves out the searches Google does not name (about 40% of the money). Buying intent comes from County&apos;s words in config/intent.json (see Search quality). Follow-through counts the sheet tabs of each month, checked against the change history to {stamp(S.changes_to)}.</Explain>
+      </Point>
     </>
   );
 }
 
-function OpenTable({ title, head, rows, empty, limit = 50, note, more }: { title: string; head: string[]; rows: string[][]; empty: string; limit?: number; note?: string; more?: ReactNode }) {
+/** One point for the meeting: what the data says, how to check it yourself, and the evidence. */
+function Point({ id, n, tone, title, claim, check, action, children }: { id: string; n: number; tone: "good" | "bad" | "warn" | ""; title: string; claim: ReactNode; check: ReactNode[]; action?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mb-6">
-      <h3 className="mb-2 text-[15px] font-semibold">{title}</h3>
-      {rows.length ? (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground"><tr>{head.map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead>
-            <tbody className="divide-y">{rows.slice(0, limit).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={cn(TD, j === 0 && "font-medium")}>{c}</td>)}</tr>)}</tbody>
-          </table>
-        </Card>
-      ) : <Card className="p-4 text-sm text-muted-foreground">{empty}</Card>}
-      {note ? <Explain>{note}</Explain> : null}
-      {more ? <p className="mt-2 text-[13px] text-muted-foreground">{more}</p> : null}
-    </div>
+    <section id={id} className="mb-10 scroll-mt-20">
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
+        <h2 className="flex items-baseline gap-2 text-lg font-semibold">
+          <span className={cn("tabular inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] text-white", tone === "good" ? "bg-good" : tone === "bad" ? "bg-bad" : tone === "warn" ? "bg-warn" : "bg-muted-foreground")}>{n}</span>
+          {title}
+        </h2>
+        {action}
+      </div>
+      <p className="mb-3 max-w-3xl text-[13.5px] text-muted-foreground">{claim}</p>
+      <details className="mb-3 rounded-lg border border-dashed bg-muted/20 px-3 py-2 text-[13px]">
+        <summary className="cursor-pointer font-medium">How to check this yourself</summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">{check.map((c, i) => <li key={i}>{c}</li>)}</ol>
+      </details>
+      {children}
+    </section>
   );
 }
 

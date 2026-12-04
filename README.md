@@ -19,6 +19,11 @@ Once a week, also download the **Campaign report by day** (with impression-share
 
 ## Use it on another computer
 
+- Repository: https://github.com/abhay-tech1651/str-qc
+- First time: `git clone https://github.com/abhay-tech1651/str-qc.git`, then double-click the start file.
+- After that the start file pulls the latest version by itself. To pull by hand: `cd str-qc; git pull`.
+- Latest changes: https://github.com/abhay-tech1651/str-qc/commits/main
+
 1. Install Node.js (LTS) and GitHub Desktop, sign in to GitHub, and clone the private repository **str-qc**. Or ask Claude Code: "clone abhay-tech1651/str-qc".
 2. Double-click the start file and type the data passphrase once. You get the same dashboard with all the data.
 3. Open the folder in Claude Code to carry on the work: it reads `CLAUDE.md`, which holds everything decided so far. The full chat history is in `history/`, unlocked with the data.
@@ -29,6 +34,7 @@ Work on one computer at a time and save before you switch. If both computers imp
 
 | Page | Question it answers |
 |---|---|
+| Meeting brief | What to raise with the agency, point by point. Each point shows the files it was checked against (name, rows, days), how to check it yourself in Google Ads or in the raw file, and the evidence: click a search to see every day it cost money and every change-history line that touched it |
 | Overview | Did the agency do what the sheet said? Excludes on time, late and not done, the money spent after deadlines, Adds not done, negatives that hurt us, what to raise, week by week |
 | Agency report | Every mistake with its proof (change-history time, person, place in Google Ads, rupees after the deadline), printable for a meeting |
 | Day by day | Each sheet tab and what happened to its calls; each day in Google Ads, who changed what, and weekdays with no change |

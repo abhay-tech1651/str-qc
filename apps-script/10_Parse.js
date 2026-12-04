@@ -434,7 +434,9 @@ function parseTabDate_(title, values) {
     }
   }
   var m = /^\s*(\d{1,2})[\p{L}\p{N}_]*\s+([A-Za-z]{3})/u.exec(String(title));
-  if (m && Object.prototype.hasOwnProperty.call(PARSE_MONTHS_, m[2].toLowerCase())) {
+  // a tab named with no space ("30Nov 2026", 4 Dec 2026) was left out
+  if (!m || !Object.prototype.hasOwnProperty.call(PARSE_MONTHS_, m[2].toLowerCase())) m = /^\s*(\d{1,2})\s*([A-Za-z]{3})/.exec(String(title)) || m;
+  if (m &&Object.prototype.hasOwnProperty.call(PARSE_MONTHS_, m[2].toLowerCase())) {
     var y = /(?:^|\D)((?:19|20)\d{2})(?!\d)/.exec(String(title));
     return parseIsoDate_(y ? +y[1] : 2026, PARSE_MONTHS_[m[2].toLowerCase()], +m[1]);
   }

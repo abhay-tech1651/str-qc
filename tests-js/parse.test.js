@@ -158,6 +158,7 @@ test('parseAgencyTab: header detection, title date, totals skipped, decision tit
       clicks: 0, impr: 0, cost: 0, conv: 0, decision: 'Keep', neg_term: '', county_comment: '' },
   ]);
   assert.strictEqual(P(E.parseAgencyTab('3 Jan 2027', values))[0].day, '2027-01-03');
+  assert.strictEqual(P(E.parseAgencyTab('30Nov 2026', values))[0].day, '2026-11-30');
   const withHeader = [['12 October 2026 - 12 October 2026']].concat(values.slice(1));
   assert.strictEqual(P(E.parseAgencyTab('9 Oct', withHeader))[0].day, '2026-10-12');
   assert.deepStrictEqual(P(E.parseAgencyTab('Notes', values)), []);

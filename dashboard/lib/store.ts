@@ -186,6 +186,24 @@ function rememberSnapshot(kind: string, rows: Record<string, unknown>[], exporte
   writeJson(snapshotsPath, snaps);
 }
 
+/**
+ * Search terms: the days of these rows that an export downloaded later already loaded (each day remembers when its
+ * export was downloaded). Records this export's time for the other days, so a later, older file is held back too.
+ */
+function searchTermsNewer(rows: Record<string, unknown>[], exportedMs: number): Set<string> {
+  const snaps = readJson<Snapshots>(snapshotsPath, {});
+  const newer = new Set<string>();
+  const days = new Set(rows.map((r) => String(r.day)));
+  for (const d of days) {
+    const prev = snaps[`search_terms:${d}`];
+    if (prev && prev.exported_ms > exportedMs) newer.add(d);
+  }
+  let changed = false;
+  for (const d of days) if (!newer.has(d)) { snaps[`search_terms:${d}`] = { day: d, exported_ms: exportedMs, name: "" }; changed = true; }
+  if (changed) writeJson(snapshotsPath, snaps);
+  return newer;
+}
+
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
 /**
@@ -211,7 +229,7 @@ export function periodEnd(text: string, exportedOn: string): string | null {
  */
 export function lastChangeTs(text: string): string | null {
   let best: string | null = null;
-  for (const m of text.matchAll(/^"?(d{1,2}) ([A-Za-z]{3}) (d{4}), (d{1,2}):(d{2}):(d{2})"?	/gm)) {
+  for (const m of text.matchAll(/^"?(\d{1,2}) ([A-Za-z]{3}) (\d{4}), (\d{1,2}):(\d{2}):(\d{2})"?\t/gm)) {
     const mi = MONTHS.findIndex((x) => x.startsWith(m[2].toLowerCase()));
     if (mi < 0) continue;
     const ts = `${m[3]}-${String(mi + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}T${m[4].padStart(2, "0")}:${m[5]}:${m[6]}`;
@@ -241,9 +259,11 @@ export function importCsv(name: string, buf: Buffer, exportedOn: string, exporte
     const period = text.replace(/^\uFEFF/, "").split(/\r?\n/)[1] ?? "";
     const ends = period.split(" - ").map((x) => x.trim()).filter(Boolean);
     const hasDay = /^Day[\t,]Search term/m.test(text.slice(0, 3000));
-    if (ends.length === 2 && ends[0] !== ends[1] && !hasDay) {
+    const oneDay = (ends.length === 2 && ends[0] === ends[1]) || (ends.length === 1 && /^\d{1,2}\s+[A-Za-z]+\s+\d{4}$/.test(ends[0]));
+    // "All time" also has no Day column: on 4 Dec 2026 such a file (27,017 rows) went in with no day on any row
+    if (!hasDay && !oneDay) {
       return { name, kind, rows: 0, first_day: null, last_day: null, skipped: true,
-        note: `this report covers several days (${period.trim()}); in Google Ads add Segment › Time › Day before downloading, so each day's numbers stay right` };
+        note: `this report covers several days (${period.trim() || "no dates"}); in Google Ads add Segment › Time › Day before downloading, so each day's numbers stay right` };
     }
   }
   const stale = staleSnapshot(kind, rows, exportedMs);
@@ -263,11 +283,16 @@ export function importCsv(name: string, buf: Buffer, exportedOn: string, exporte
     const named = rows.filter((r) => String(r.campaign || "").trim());
     const clicked = named.filter((r) => Number(r.clicks) > 0); // the review covers searches that got a click
     // the day the report was downloaded was not finished yet: its rows would show a part day as if it were whole
-    keep = clicked.filter((r) => !r.day || String(r.day) < exportedOn);
+    const whole = clicked.filter((r) => r.day && String(r.day) < exportedOn);
+    // an older export found later must not replace the days a newer export already loaded (4 Dec 2026: the 30 Nov
+    // download, loaded after the 3 Dec one, put back its older numbers for 18-29 Nov)
+    const newer = searchTermsNewer(whole, exportedMs);
+    keep = whole.filter((r) => !newer.has(String(r.day)));
     const parts = [];
     if (named.length < rows.length) parts.push(`${rows.length - named.length} rows without a campaign`);
     if (clicked.length < named.length) parts.push(`${named.length - clicked.length} rows with no clicks`);
-    if (keep.length < clicked.length) parts.push(`${clicked.length - keep.length} rows for ${exportedOn} or later (that day was not complete when the report was exported)`);
+    if (whole.length < clicked.length) parts.push(`${clicked.length - whole.length} rows for ${exportedOn} or later (that day was not complete when the report was exported)`);
+    if (newer.size) parts.push(`${whole.length - keep.length} rows of ${newer.size} days a newer export already loaded`);
     if (parts.length) note = `left out ${parts.join(" and ")}`;
   }
   if (kind === "campaign_days") {

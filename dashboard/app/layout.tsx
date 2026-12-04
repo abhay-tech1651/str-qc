@@ -4,7 +4,7 @@ import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Shell, type ShellInfo } from "@/components/shell";
-import { config, hasData, lastCompleteDay } from "@/lib/store";
+import { config, hasData, lastCompleteDay, readTable } from "@/lib/store";
 import { dshort, pcolor } from "@/lib/format";
 import { periodKey, periodModel } from "@/lib/period";
 import { fixList, getLedger } from "@/lib/ledger";
@@ -26,7 +26,9 @@ async function shellInfo(): Promise<ShellInfo> {
   const overdue = led ? fixList(led).filter((f) => f.overdue) : [];
   const urgent = (id: string) => overdue.filter((f) => f.project === id).length;
   const ct = m.data.campaign_days?.complete_through;
-  const st = m.data.search_terms?.to;
+  // Google's own report only: the model fills days Google has not reported yet with the sheet's rows, which would
+  // make the search terms look newer than they are (a 3 Dec tab showed "Search terms to 3 Dec" with Google's to 2 Dec)
+  const st = readTable("search_terms").reduce((mx, r) => (String(r.day ?? "") > mx ? String(r.day) : mx), "") || m.data.search_terms?.to;
   const ch = String(config().changes_through ?? "");
   const fresh = [st ? `Search terms to ${dshort(st)}` : "", ch ? `change history to ${dshort(ch)}` : "", ct ? `campaigns to ${dshort(ct)}` : "Campaigns: not loaded"].filter(Boolean).join(" · ");
   return {

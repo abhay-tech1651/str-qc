@@ -146,6 +146,7 @@ export function fixList(led: Ledger): FixItem[] {
   return out;
 }
 
+const PROJECTS4 = new Set(["ivory", "clove", "cocoa", "jade"]);
 function fixListNow(led: Ledger): FixItem[] {
   // deadlines are judged on the day the data describes, the same day the follow-through uses
   const today = dataAsOf();
@@ -212,6 +213,7 @@ function fixListNow(led: Ledger): FixItem[] {
   const addedOn = negAddedOn();
   const done = new Set<string>();
   for (const n of led.costly_negatives) {
+    if (!PROJECTS4.has(n.project)) continue; // only the four County projects the agency runs (not old campaigns such as Center Court)
     const key = `${n.campaign}${n.ad_group}${n.text.toLowerCase()}`;
     if (done.has(key)) continue;
     done.add(key);
@@ -232,6 +234,7 @@ function fixListNow(led: Ledger): FixItem[] {
   const brandW = (intentRules()?.brand_words ?? []).map((w) => w.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean).join(" "));
   const sopBrand = (campaign: string, text: string) => /non[_ -]?brand|competitor/i.test(campaign) && !/ctm/i.test(campaign) && brandW.includes(text.toLowerCase().split(/[^a-z0-9&]+/).filter(Boolean).join(" "));
   for (const r of inv?.risky ?? []) {
+    if (!PROJECTS4.has(r.project)) continue;
     if (r.level !== "campaign" || !r.keywords.length || sopBrand(r.campaign, r.text)) continue;
     if (done.has(`${r.campaign}${r.text.toLowerCase()}`)) continue;
     // keywords County does not want for the project: the negative is right, the keywords should be paused

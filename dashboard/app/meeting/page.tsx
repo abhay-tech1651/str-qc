@@ -160,7 +160,7 @@ export default async function MeetingPage({ searchParams }: { searchParams: Prom
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {D.byTab.map((t) => (
               <Link key={t.tab} href={`/daily?tab=${t.tab}#calls`} className="rounded-lg border bg-card p-3 hover:bg-muted/40">
-                <div className="flex items-baseline justify-between"><span className="font-medium">{dshort(t.tab)} tab</span><span className={cn("text-[12px]", t.ex_late ? "text-warn" : "text-good")}>{t.ex_late ? `${t.ex_late} late` : "all on time"}</span></div>
+                <div className="flex items-baseline justify-between"><span className="font-medium">{dshort(t.tab)} tab</span><span className={cn("text-[12px]", t.ex_late || t.add_late ? "text-warn" : "text-good")}>{t.ex_late || t.add_late ? [t.ex_late ? `${t.ex_late} Exclude${t.ex_late === 1 ? "" : "s"} late` : "", t.add_late ? `${t.add_late} Add${t.add_late === 1 ? "" : "s"} late` : ""].filter(Boolean).join(" · ") : "all on time"}</span></div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", t.ex_late ? "bg-warn" : "bg-good")} style={{ width: `${t.ex ? (100 * (t.ex - t.ex_late)) / t.ex : 0}%` }} /></div>
                 <div className="mt-2 text-[12.5px] text-muted-foreground">{n0(t.ex)} Excludes{t.add ? ` · ${n0(t.add)} Adds` : ""} · went in {t.days.map(dshort).join(", ")}</div>
               </Link>

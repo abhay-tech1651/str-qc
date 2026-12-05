@@ -43,7 +43,7 @@ export interface Brief {
     ex: Followup[]; add: Followup[];
     /** every negative and keyword added since, in the agency campaigns (sheet calls included) */
     negatives: number; keywords: number;
-    byTab: { tab: string; ex: number; ex_late: number; add: number; days: string[] }[];
+    byTab: { tab: string; ex: number; ex_late: number; add: number; add_late: number; days: string[] }[];
   };
   open: { ex: Followup[]; wrong: Followup[]; add: Followup[] };
   due: { tab: string; due: string; ex: number; add: number }[];
@@ -72,8 +72,8 @@ export function buildBrief(
   const doneAdd = agency.filter((f) => f.type === "add" && (f.status === "on_time" || f.status === "late") && f.done?.dated && f.done.day >= since).sort((a, b) => a.done!.ts.localeCompare(b.done!.ts));
   const tabMap = new Map<string, Brief["done"]["byTab"][number]>();
   for (const f of [...doneEx, ...doneAdd]) {
-    const t = tabMap.get(f.call_day) ?? tabMap.set(f.call_day, { tab: f.call_day, ex: 0, ex_late: 0, add: 0, days: [] }).get(f.call_day)!;
-    if (f.type === "exclude") { t.ex++; if (f.status === "late") t.ex_late++; } else t.add++;
+    const t = tabMap.get(f.call_day) ?? tabMap.set(f.call_day, { tab: f.call_day, ex: 0, ex_late: 0, add: 0, add_late: 0, days: [] }).get(f.call_day)!;
+    if (f.type === "exclude") { t.ex++; if (f.status === "late") t.ex_late++; } else { t.add++; if (f.status === "late") t.add_late++; }
     if (!t.days.includes(f.done!.day)) t.days.push(f.done!.day);
   }
   for (const t of tabMap.values()) t.days.sort();
